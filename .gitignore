@@ -4,3 +4,8 @@ tools/migrate_vault.py
 .audit/
 .hx/
 .artifacts/
+tests/fixtures/knowledge/corpus.json
+tests/fixtures/knowledge/manifest.json
+tests/fixtures/knowledge/queries.jsonl
+tests/fixtures/knowledge/expected.jsonl
+tests/fixtures/knowledge/transcripts/
