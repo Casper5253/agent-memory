@@ -29,6 +29,7 @@ class Config:
     error_max_age_days: int = 7
     error_grace_hours: int = 48
     embeddings: bool = True
+    embed_min_free_memory_gb: float = 6.0
     auto_index: bool = True
     qmd_index: str = ""
     excluded_roots: list = field(default_factory=list)

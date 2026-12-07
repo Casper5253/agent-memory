@@ -1,3 +1,4 @@
+import ctypes
 import json
 import math
 import os
@@ -33,6 +34,91 @@ HISTORY_TAG = re.compile(r"(\d{4}-\d{2}-\d{2})\s+\[(?!\[)([^\]]*)\]")
 HISTORY_CITATION = re.compile(r"\[\[[^\]]*\]\]")
 BM25_K1 = 1.2
 BM25_B = 0.75
+_GB = 1024 ** 3
+_HEAVY_LOCK_NAME = "hx-check.lock"
+
+
+class _MemoryStatusEx(ctypes.Structure):
+    _fields_ = [
+        ("dwLength", ctypes.c_ulong),
+        ("dwMemoryLoad", ctypes.c_ulong),
+        ("ullTotalPhys", ctypes.c_ulonglong),
+        ("ullAvailPhys", ctypes.c_ulonglong),
+        ("ullTotalPageFile", ctypes.c_ulonglong),
+        ("ullAvailPageFile", ctypes.c_ulonglong),
+        ("ullTotalVirtual", ctypes.c_ulonglong),
+        ("ullAvailVirtual", ctypes.c_ulonglong),
+        ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+    ]
+
+
+def _free_memory_gb() -> "float | None":
+    if os.name != "nt":
+        return None
+    status = _MemoryStatusEx()
+    status.dwLength = ctypes.sizeof(_MemoryStatusEx)
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+        return None
+    return status.ullAvailPhys / _GB
+
+
+def _heavy_lock_path() -> "Path | None":
+    override = os.environ.get("HX_HEAVY_LOCK_PATH")
+    if override:
+        return Path(override)
+    if os.name != "nt":
+        return Path("/tmp") / _HEAVY_LOCK_NAME
+    directory = ctypes.create_unicode_buffer(260)
+    if ctypes.windll.shell32.SHGetFolderPathW(None, 0x23, None, 0, directory):
+        return None
+    return Path(directory.value) / "Herdr" / _HEAVY_LOCK_NAME
+
+
+def _pid_alive(pid) -> bool:
+    if type(pid) is not int or pid <= 0:
+        return False
+    if os.name != "nt":
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            return True
+        except OSError:
+            return False
+        return True
+    from ctypes import wintypes
+    kernel = ctypes.windll.kernel32
+    open_process = kernel.OpenProcess
+    open_process.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    open_process.restype = wintypes.HANDLE
+    handle = open_process(0x1000, False, pid)
+    if not handle:
+        return False
+    kernel.CloseHandle(wintypes.HANDLE(handle))
+    return True
+
+
+def _heavy_run_active(lock_path=None) -> bool:
+    path = Path(lock_path) if lock_path is not None else _heavy_lock_path()
+    if path is None:
+        return False
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return _pid_alive(data.get("pid")) if isinstance(data, dict) else False
+
+
+def _embed_skip_reason(cfg: Config, memory_reader=None, lock_path=None) -> "str | None":
+    read = _free_memory_gb if memory_reader is None else memory_reader
+    free = read()
+    threshold = cfg.embed_min_free_memory_gb
+    if free is not None and threshold is not None and free < threshold:
+        return "low-memory"
+    if _heavy_run_active(lock_path):
+        return "heavy-run"
+    return None
 
 
 @dataclass(frozen=True)
@@ -273,8 +359,12 @@ def update_index(cfg: Config, embed: "bool | None" = None) -> dict:
         r = _qmd(["update"], timeout=600, index=cfg.qmd_index)
         out["update"] = r.returncode
         if (cfg.embeddings if embed is None else embed):
-            r = _qmd(["embed", "--timeout", "10"], timeout=900, index=cfg.qmd_index)
-            out["embed"] = r.returncode
+            skipped = _embed_skip_reason(cfg)
+            if skipped:
+                out["embed_skipped"] = skipped
+            else:
+                r = _qmd(["embed", "--timeout", "10"], timeout=900, index=cfg.qmd_index)
+                out["embed"] = r.returncode
     except (FileNotFoundError, subprocess.TimeoutExpired) as e:
         out["error"] = str(e)
     return out
