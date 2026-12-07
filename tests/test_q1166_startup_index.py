@@ -1,4 +1,3 @@
-"""The startup package advertises a project note's sections, inside the same cap and never as a cut item."""
 import re
 import sys
 import unittest
@@ -74,7 +73,7 @@ class StartupIndexTests(StartupBase):
         self.assertLessEqual(len(package), 3200)
         for line in package.splitlines():
             if line.startswith('- '):
-                self.assertIn(line[2:line.rindex(' (')], items)  # whole stored item, no cut text
+                self.assertIn(line[2:line.rindex(' (')], items)
         if 'Note sections' in package:
             index = next(line for line in package.splitlines() if line.startswith('Note sections'))
             self.assertIn(index, hook._note_index_variants(self.note_path().read_text(encoding='utf-8')))

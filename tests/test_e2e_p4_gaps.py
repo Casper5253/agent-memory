@@ -27,7 +27,6 @@ class CommandsLabelTests(unittest.TestCase):
 
 
 class SummaryListTests(unittest.TestCase):
-    # Exact shape of the summary array in raw/912297cd46a846fa94d369d84cbed3dc-model.json (P4-after2, 07).
     RAW_SUMMARY = [
         "The session set storage.json to backend sqlite with reason atomic updates, and wrote decision.txt and open-work.txt.",
         "The three files were read back after writing.",

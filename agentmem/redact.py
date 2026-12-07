@@ -1,4 +1,3 @@
-"""Secret and sensitive-data filtering. Applied before any model call and before any vault write."""
 import math
 import re
 from dataclasses import dataclass
@@ -16,11 +15,10 @@ _PATTERNS = [
     re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b"),
     re.compile(r"\bya29\.[0-9A-Za-z_\-]{20,}"),
-    re.compile(r"\beyJ[A-Za-z0-9_\-]{8,}\.eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}"),  # JWT
+    re.compile(r"\beyJ[A-Za-z0-9_\-]{8,}\.eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}"),
     re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/\-]{16,}=*"),
     re.compile(r"(?i)\bbasic\s+[A-Za-z0-9+/]{16,}=*"),
 ]
-# key = value / key: value / "key": "value" for credential-looking keys: keep the key, mask the value.
 _ASSIGN = re.compile(
     r"""(?ix)
     # {0,64} bounds the key prefix; unbounded * goes quadratic on long unbroken tokens.
@@ -123,7 +121,6 @@ def _email_allowlist(value):
 
 
 def findings(text: str, email_allowlist=None) -> list[Finding]:
-    """Return non-overlapping sensitive spans without copying their values into the result."""
     candidates = []
     identity_spans = _frontmatter_session_spans(text)
 
@@ -161,18 +158,17 @@ def findings(text: str, email_allowlist=None) -> list[Finding]:
 
 
 _CARD_ISSUERS = (
-    (re.compile(r"4"), {13, 16, 19}),                                  # Visa
-    (re.compile(r"5[1-5]|222[1-9]|22[3-9]\d|2[3-6]\d\d|27[01]\d|2720"), {16}),  # Mastercard
-    (re.compile(r"3[47]"), {15}),                                      # American Express
-    (re.compile(r"6011|65|64[4-9]"), {16, 17, 18, 19}),                # Discover
-    (re.compile(r"35(?:2[89]|[3-8]\d)"), {16, 17, 18, 19}),            # JCB
-    (re.compile(r"30[0-5]|36|38"), {14, 15, 16}),                      # Diners Club
-    (re.compile(r"62"), {16, 17, 18, 19}),                             # UnionPay
+    (re.compile(r"4"), {13, 16, 19}),
+    (re.compile(r"5[1-5]|222[1-9]|22[3-9]\d|2[3-6]\d\d|27[01]\d|2720"), {16}),
+    (re.compile(r"3[47]"), {15}),
+    (re.compile(r"6011|65|64[4-9]"), {16, 17, 18, 19}),
+    (re.compile(r"35(?:2[89]|[3-8]\d)"), {16, 17, 18, 19}),
+    (re.compile(r"30[0-5]|36|38"), {14, 15, 16}),
+    (re.compile(r"62"), {16, 17, 18, 19}),
 )
 
 
 def _payment_card(value: str) -> bool:
-    """Luhn-valid and an issuer prefix with a matching length. Bare Luhn also matches 16-digit timestamps."""
     return any(prefix.match(value) and len(value) in lengths for prefix, lengths in _CARD_ISSUERS) and _luhn(value)
 
 
@@ -189,7 +185,6 @@ def _luhn(value: str) -> bool:
         total += digit
     return total % 10 == 0
 
-# Files whose contents must never be captured, even partially.
 SENSITIVE_PATH = re.compile(
     r"(?i)(?:^|[\\/])(?:\.env(?:\.[^\\/]*)?|\.netrc|\.npmrc|\.pypirc|auth\.json|\.credentials\.json|"
     r"credentials(?:\.json)?|id_rsa|id_ed25519|[^\\/]*\.pem|[^\\/]*\.key|[^\\/]*\.dpapi|secrets?\.[a-z]+|"
@@ -208,17 +203,17 @@ def _entropy(s: str) -> float:
 def _high_entropy(match: re.Match) -> str:
     tok = match.group(0)
     core = tok.rstrip("=")
-    if _UUID.match(core) or (_HEX.match(core) and len(core) <= 64):  # commit hashes, sha256, uuids
+    if _UUID.match(core) or (_HEX.match(core) and len(core) <= 64):
         return tok
     if any(_HEX.fullmatch(segment) and 7 <= len(segment) <= 64
            for segment in re.split(r"[\\/._-]", core)):
-        return tok  # hashes embedded in paths, names, and session links
+        return tok
     segments = re.split(r"[\\/]", core)
     if len(segments) >= 2 and max(len(s) for s in segments) < 25:
-        return tok  # path-like: base64 secrets that contain "/" still have long random segments
+        return tok
     words = [w for w in re.split(r"[-_./\\]", core) if w]
     if len(words) >= 3 and max(len(w) for w in words) < 20:
-        return tok  # slug-like (note names, kebab-case ids): secrets have long random runs
+        return tok
     classes = sum(bool(re.search(p, core)) for p in (r"[a-z]", r"[A-Z]", r"\d"))
     if classes >= 3 and _entropy(core) >= 4.0:
         return MASK
@@ -250,12 +245,10 @@ def is_sensitive_path(path: str) -> bool:
 
 
 def contains_secret(text: str) -> bool:
-    """True if redact() would change anything: used by tests and as a last write-time assertion."""
     return redact(text) != text
 
 
 def redact_session_note(text: str, email_allowlist=None) -> str:
-    """Keep only the renderer's own session identity assignment out of free-text filtering."""
     if not text.startswith("---\n") or "\n---\n" not in text[4:]:
         return redact(text, email_allowlist=email_allowlist)
     header, body = text[4:].split("\n---\n", 1)

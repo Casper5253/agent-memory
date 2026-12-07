@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Vault hygiene sweep, dry-run plan and apply (WP-S1). Stdlib only."""
 import argparse
 import datetime
 import hashlib
@@ -71,7 +70,6 @@ def _read(p: Path) -> str | None:
 
 
 def _atomic_write_bytes(path: Path, data: bytes) -> None:
-    """Write bytes via a sibling temp file and os.replace."""
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
     try:
@@ -93,7 +91,6 @@ def _block_bytes(data: bytes, begin: bytes, end: bytes) -> bytes:
 
 
 def _git_run(args: list, cwd: Path, check: bool = True) -> subprocess.CompletedProcess | None:
-    """Run git with CRLF disabled so line endings are preserved exactly."""
     cmd = ["git", "-c", "core.autocrlf=false", "-c", "core.safecrlf=false", "-C", str(cwd), *args]
     try:
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
@@ -108,9 +105,6 @@ def _git_run(args: list, cwd: Path, check: bool = True) -> subprocess.CompletedP
 
 
 def _embedded_repos(vault: Path) -> list[str]:
-    """Return .git dirs/files inside the vault that are not the vault's own .git
-    or a .git inside a direct project folder under 1-Projects/4-Archive.
-    """
     bad = []
     vault_git = vault / ".git"
     try:
@@ -139,7 +133,6 @@ def _embedded_repos(vault: Path) -> list[str]:
 
 
 def _snapshot(vault: Path, date_str: str) -> str:
-    """Commit a snapshot, excluding _meta/PAUSE, and verify the tree is clean afterwards."""
     emb = _embedded_repos(vault)
     if emb:
         raise RuntimeError(f"embedded repository in vault: {emb[0]}")
@@ -172,21 +165,6 @@ def _resolve_git_dir(git_dir: Path) -> Path | None:
         raw = cd.read_text(encoding="utf-8").strip()
         return (git_dir / raw).resolve()
     return git_dir.resolve()
-
-
-def _read_head(git_dir: Path) -> str | None:
-    actual = _resolve_git_dir(git_dir)
-    if not actual:
-        return None
-    head = actual / "HEAD"
-    text = _read(head)
-    if not text:
-        return None
-    text = text.strip()
-    if text.startswith("ref: "):
-        ref = actual / text[5:]
-        return _read(ref).strip() if ref.is_file() else None
-    return text if HEX7.match(text) else None
 
 
 def _read_origin(git_dir: Path) -> str | None:
@@ -228,10 +206,6 @@ def _worktree_parent_git_dir(git_file: Path) -> Path | None:
     return _resolve_git_dir(resolved)
 
 
-def _norm_name(name: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", name.lower())
-
-
 def _normalize_remote_url(url: str, repo_root: Path) -> str:
     if not url:
         return ""
@@ -256,14 +230,6 @@ def _name_core(name: str) -> set[str]:
     w = _words(name)
     core = w - GENERIC_WORDS
     return core if core else w
-
-
-def _base_name(name: str) -> str:
-    low = name.lower()
-    for s in FRAG_SUFFIXES:
-        if low.endswith(s):
-            return name[: len(name) - len(s)]
-    return name
 
 
 def _looks_derived(folder: str, candidate: str) -> bool:
@@ -395,7 +361,6 @@ def _git(args: list, cwd: Path) -> "str | None":
 
 
 def _git_confirms_worktree(frag_root: Path, parent_root: Path) -> bool:
-    """Git itself must list the fragment as a live worktree of the parent and resolve its HEAD and common dir."""
     listing = _git(["worktree", "list", "--porcelain"], parent_root)
     if listing is None:
         return False
@@ -581,7 +546,6 @@ def _scan_re_attribution(vault: Path) -> dict:
         filed = fm.get("project", "").strip()
         if not filed:
             continue
-        # Legacy notes list files inside the session folder relative to it, and that folder was the filed project's root.
         filed_root = _repo_root(vault, filed) or _first_root(vault, filed)
         files = [f if os.path.isabs(f) or not filed_root else str(filed_root / f) for f in _extract_artifact_paths(text)]
         try:
@@ -614,7 +578,6 @@ def _scan_re_attribution(vault: Path) -> dict:
 
 
 def _repo_root(vault: Path, project: str) -> Path | None:
-    """The project's first existing repository root from projects.json; repos live outside the vault."""
     try:
         mapping = json.loads((vault / "_meta" / "projects.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -687,13 +650,6 @@ def _archive_dest(base: Path, name: str) -> Path:
         i += 1
 
 
-def _block_text(text: str, begin: str, end: str) -> str:
-    i, j = text.find(begin), text.find(end)
-    if i < 0 or j < i:
-        return ""
-    return text[i + len(begin):j].strip()
-
-
 def _append_to_pending(note: Path, heading: str, content: str) -> None:
     data = note.read_bytes()
     begin_b = PENDING_BEGIN.encode("utf-8")
@@ -760,7 +716,6 @@ def _update_projects_json(vault: Path, frag_folder: str, parent_folder: str) -> 
     frag_dir = vault / "1-Projects" / frag_folder
     parent_dir = vault / "1-Projects" / parent_folder
     frag_entry = _find_project_entry(data, frag_folder, frag_dir)
-    # Match parent case-insensitively, consistent with agentmem/projects.py.
     parent_entry = None
     for entry in data.get("projects", []):
         if entry.get("name", "").lower() == parent_folder.lower():
@@ -962,7 +917,6 @@ def _now_iso() -> str:
 
 
 def _log_timestamp() -> str:
-    """Timestamp safe for filenames, including microseconds so each run gets its own log file."""
     return datetime.datetime.now().strftime("%Y-%m-%dT%H-%M-%S.%f")
 
 
@@ -1131,7 +1085,6 @@ def _restore_backup(backup: Path, vault: Path) -> dict:
     if files != manifest.get("files") or dirs != manifest.get("directories"):
         raise ValueError("backup verification failed: payload does not match manifest hashes")
 
-    # Changes made after the sweep (for example new captures) would otherwise be lost, so keep the current state first.
     pre_restore = backup.parent / f"{backup.name}-pre-restore-{_utc_stamp()}"
     for item in allowed:
         current = vault / Path(item["path"])
@@ -1193,15 +1146,7 @@ def _backup_targets(vault: Path, actions: list[tuple[str, dict]]) -> list[Path]:
     return roots
 
 
-def _count_files(path: Path) -> int:
-    n = 0
-    for _, _, files in os.walk(path):
-        n += len(files)
-    return n
-
-
 def _is_under_dir(child: Path, parent: Path) -> bool:
-    """True if child.resolve() is inside parent.resolve()."""
     try:
         child.resolve().relative_to(parent.resolve())
         return True
@@ -1217,7 +1162,6 @@ def _safe_child_name(name: object) -> bool:
 
 
 def _validate_item_paths(vault: Path, kind: str, item: dict) -> str | None:
-    """Return an error message if a plan item resolves to an unsafe path, otherwise None."""
     if kind == "fragment":
         folder = item.get("folder", "")
         parent = item.get("proposed_parent", "")

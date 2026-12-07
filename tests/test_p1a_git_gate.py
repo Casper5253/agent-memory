@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from agentmem import adapters, extract  # noqa: E402
+from agentmem import adapters, extract
 
 
 class GitSubstantiveGateTests(unittest.TestCase):

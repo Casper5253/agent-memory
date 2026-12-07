@@ -1,4 +1,3 @@
-"""WP-S1 vault sweep dry-run plan and apply, tested on a synthetic vault only."""
 import importlib.util
 import io
 import json
@@ -1017,7 +1016,6 @@ class SweepApplyFragmentPendingAppendTests(unittest.TestCase):
 
 
 class SweepApplyCorrectionTests(unittest.TestCase):
-    """Regression tests for WP-S1 apply correction round 1."""
 
     @classmethod
     def setUpClass(cls):

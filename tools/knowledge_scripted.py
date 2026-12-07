@@ -1,4 +1,3 @@
-"""Frozen synthetic extraction replay. No gold or expected-row access."""
 import json
 import re
 

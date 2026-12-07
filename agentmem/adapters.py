@@ -1,9 +1,3 @@
-"""Agent transcript adapters -> one normalized event stream.
-
-Each adapter reads only the range after `start` (byte offset for JSONL transcripts, message index for
-OpenCode) and returns the new end position, so a resumed session is never re-captured.
-Tool *outputs* are never kept: they are where secrets and bulk data live, and the digest doesn't need them.
-"""
 import hashlib
 import json
 import os
@@ -26,24 +20,24 @@ _PATCH_FILE = re.compile(r"^\*\*\* (?:Update|Add|Delete) File: (.+)$", re.M)
 
 @dataclass
 class Event:
-    role: str                 # user | assistant
-    kind: str                 # text | command | edit | tool
+    role: str
+    kind: str
     text: str = ""
     tool: str = ""
     paths: list = field(default_factory=list)
     ts: str = ""
-    final: bool = False       # assistant message that ended a turn
-    ordinal: int = 0          # event index within the transcript slice
-    cursor_start: int = 0     # byte offset (claude/codex) or message index (opencode)
+    final: bool = False
+    ordinal: int = 0
+    cursor_start: int = 0
     cursor_end: int = 0
-    message_id: str = ""      # opencode message id when available
+    message_id: str = ""
 
 
 @dataclass
 class Transcript:
     agent: str
     session_id: str
-    source: str               # transcript path or "opencode:<id>"
+    source: str
     cwd: str = ""
     title: str = ""
     started: str = ""
@@ -69,7 +63,6 @@ def _clean_prompt(text: str) -> str:
 
 
 def _read_lines(path: Path, start: int, end=None, warnings=None):
-    """Yield (record, start_offset, end_offset) for complete newline-terminated JSON lines after `start`."""
     with open(path, "rb") as fh:
         size = os.fstat(fh.fileno()).st_size
         if start < 0 or start > size or (end is not None and (end < start or end > size)):
@@ -87,7 +80,7 @@ def _read_lines(path: Path, start: int, end=None, warnings=None):
             if end is not None and pos + len(raw) > end:
                 raise ValueError("source range is not a complete record")
             if not raw.endswith(b"\n"):
-                break  # partial line still being written: stop, it will be read next time
+                break
             pos += len(raw)
             try:
                 record = json.loads(raw)
@@ -102,7 +95,6 @@ def _read_lines(path: Path, start: int, end=None, warnings=None):
             raise ValueError("source truncated before recorded end")
 
 
-# --------------------------------------------------------------------------- Claude Code
 def read_claude(path: str, start: int = 0, end=None) -> Transcript:
     p = Path(path)
     t = Transcript(agent="claude", session_id=p.stem, source=str(p), start=start, end=start)
@@ -168,7 +160,6 @@ def read_claude(path: str, start: int = 0, end=None) -> Transcript:
     return t
 
 
-# --------------------------------------------------------------------------- Codex
 def _codex_text(content) -> str:
     return "\n".join(c.get("text", "") for c in content or [] if isinstance(c, dict)).strip()
 
@@ -177,7 +168,7 @@ def read_codex(path: str, start: int = 0, end=None) -> Transcript:
     p = Path(path)
     sid = re.search(r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})", p.name)
     t = Transcript(agent="codex", session_id=sid.group(1) if sid else p.stem, source=str(p), start=start, end=start)
-    if start > 0:  # session_meta (cwd, id) lives on line 1
+    if start > 0:
         for rec, _, _ in _read_lines(p, 0):
             if rec is None:
                 continue
@@ -244,9 +235,7 @@ def read_codex(path: str, start: int = 0, end=None) -> Transcript:
     return t
 
 
-# --------------------------------------------------------------------------- OpenCode
 def export_opencode(session_id: str, timeout: int = 120) -> dict:
-    """`opencode export --pure`: no plugins load, so our own capture plugin can't recurse."""
     env = dict(os.environ, **{CAPTURE_ENV: "1"})
     exe = shutil.which("opencode")
     if not exe:
@@ -307,7 +296,6 @@ def read_opencode(session_id: str, start: int = 0, data: "dict | None" = None, e
 
 
 def _mark_finals(t: Transcript) -> None:
-    """The last assistant text before each user prompt (and at the end) is that turn's answer."""
     last = None
     for ev in t.events:
         if ev.role == "user" and last is not None:
@@ -320,7 +308,6 @@ def _mark_finals(t: Transcript) -> None:
         last.final = True
 
 
-# --------------------------------------------------------------------------- Devin
 def devin_data_dir() -> "Path | None":
     db = os.environ.get("CHISEL_SESSION_DB")
     candidates = [Path(db).parent] if db else []
@@ -333,7 +320,6 @@ def devin_data_dir() -> "Path | None":
 
 
 def devin_session_meta(session_id: str) -> dict:
-    """cwd and title from the Devin session db, read-only, empty when unreachable."""
     root = devin_data_dir()
     db_path = root / "sessions.db" if root else None
     if not db_path or not db_path.exists():
@@ -369,7 +355,6 @@ def find_devin_transcript(session_id: str) -> "str | None":
 
 
 def read_devin(path: str, start: int = 0, end=None) -> Transcript:
-    """Devin transcripts are one JSON document; the cursor is a step index, like OpenCode messages."""
     p = Path(path)
     try:
         data = json.loads(p.read_text(encoding="utf-8"))

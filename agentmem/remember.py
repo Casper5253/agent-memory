@@ -1,11 +1,3 @@
-"""Explicit memory: `/remember` and `/obsidian` both land here.
-
-remember_item(): one stated fact / decision / preference / next step
-  -> immutable evidence note in 0-Sessions (type: memory)
-  -> reconciled into the project's current state (or 3-Resources/Remembered.md when no project applies)
-capture_current(): flush the agent session that is running right now into the vault.
-The project is routed automatically: --project, else cwd, else file locations / paths / names in the text.
-"""
 import json
 import os
 import shutil
@@ -132,9 +124,7 @@ def remember_item(cfg: Config, text: str, *, kind: str = "fact", project: str = 
     return {"project": project, "evidence": str(note), "updated": str(target), "consolidated": consolidated}
 
 
-# ------------------------------------------------------------------------- current session
 def _devin_current(cwd: str) -> "tuple[str, str, str] | None":
-    """Newest Devin session for this directory from the session db; transcript when it exists."""
     from .adapters import devin_data_dir, find_devin_transcript
     import sqlite3
     root = devin_data_dir()
@@ -157,9 +147,7 @@ def _devin_current(cwd: str) -> "tuple[str, str, str] | None":
 
 
 def current_session(agent: str = "", cwd: str = "") -> "tuple[str, str, str] | None":
-    """(agent, session_id, transcript) for the agent session running this command, best effort."""
     cwd = cwd or os.getcwd()
-    # Ambient Devin markers lose to another agent's explicit session env (e.g. tests, nested CLIs).
     other = os.environ.get("CLAUDE_CODE_SESSION_ID") or os.environ.get("CODEX_THREAD_ID")
     if (agent == "devin" or (agent == "" and not other)) and \
             (os.environ.get("CHISEL_SESSION_DB") or os.environ.get("DEVIN_TRACEPARENT")):

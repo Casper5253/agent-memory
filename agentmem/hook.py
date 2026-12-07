@@ -1,8 +1,3 @@
-"""Lifecycle hook entry for Claude Code and Codex (same JSON contract). Must be fast and never fail the agent.
-
-Stop / PreCompact -> enqueue "turn"; SessionEnd -> enqueue "end"; SessionStart -> small recall pointer.
-Every event also kicks a detached worker. Output is always valid hook JSON ({} unless adding context).
-"""
 import json
 import os
 import re
@@ -39,7 +34,6 @@ def _plural(n: int, word: str) -> str:
 
 
 def _note_sections(text: str):
-    """Leaf headings of a project note as (label, item count, newest ISO date), in note order."""
     headings = list(NOTE_HEADING.finditer(text))
     rows = []
     for position, heading in enumerate(headings):
@@ -50,7 +44,7 @@ def _note_sections(text: str):
                 end = later.start()
                 break
         if any(len(later.group(1)) > len(level) for later in headings[position + 1:] if later.start() < end):
-            continue  # a container heading: its child headings are the sections agents can ask for
+            continue
         body = text[heading.end():end]
         items = [line for line in body.splitlines()
                  if line.startswith('- ') and line[2:].strip().casefold() not in ('none', 'none yet')]
@@ -65,7 +59,6 @@ def _note_sections(text: str):
 
 
 def _note_index_variants(text: str) -> list:
-    """Section index lines from richest to smallest: names with counts and dates, counts, then names."""
     rows = _note_sections(text)
     if not rows:
         return []
@@ -76,7 +69,6 @@ def _note_index_variants(text: str) -> list:
 
 
 def _note_index(text: str, budget: int) -> "str":
-    """The richest section index that fits the remaining budget."""
     if not text or budget <= 0:
         return ''
     for line in _note_index_variants(text):
@@ -86,7 +78,6 @@ def _note_index(text: str, budget: int) -> "str":
 
 
 def _git_line(cwd: str) -> str:
-    """Live Git facts, read now and never written to the vault. Empty when cwd is not a readable repository."""
     from . import projects
     if not projects.repository_root(cwd):
         return ""
@@ -102,7 +93,7 @@ def _git_line(cwd: str) -> str:
     if branch is None or head is None or status is None:
         return ""
     line = f"Git (live at start): branch {branch}, HEAD {head}, {'dirty' if status else 'clean'}"
-    counts = run("rev-list", "--left-right", "--count", "@{u}...HEAD")  # fails without an upstream: omitted
+    counts = run("rev-list", "--left-right", "--count", "@{u}...HEAD")
     if counts:
         behind, ahead = counts.split()
         line += f", ahead {ahead} / behind {behind}"
@@ -131,7 +122,7 @@ def _health_line(man, max_attempts: int, pending='') -> str:
             preview = re.sub(r'^- \[ \] \S+ \[\[[^\]]+\]\]\s*[^\w]*', '', preview)
             preview = re.sub(r'\s*(?:capture-ref:\S+|\[\[[^\]]+\]\])\s*$', '', preview).strip()
             if 0 < len(preview) <= PENDING_PREVIEW_CAP:
-                parts.append('pending: ' + preview)  # a complete short item, never a cut fragment
+                parts.append('pending: ' + preview)
     elif 'status update pending' in pending:
         why = f' ({reason[1][:100]})' if reason else ''
         parts.append(f"status update pending{why}")
@@ -141,7 +132,6 @@ def _health_line(man, max_attempts: int, pending='') -> str:
 
 
 def startup_package(cfg, cwd: str) -> str:
-    """Reserve health and omission pointer first, then admit complete status items in priority order."""
     from . import notes, projects, status
     from .pipeline import open_manifest
     project = projects.resolve_session(cwd, cfg.projects_map, create=False)
@@ -190,7 +180,7 @@ def startup_package(cfg, cwd: str) -> str:
     index_variants = _note_index_variants(note_text)
     minimal_index = index_variants[-1] if index_variants else ''
     if minimal_index and len('\n'.join(head + ([pointer] if pointer else []) + [minimal_index])) > CONTEXT_CAP:
-        minimal_index = ''  # not even the names fit with the mandatory lines: no index this session
+        minimal_index = ''
 
     def fitted_lines(candidate):
         lines = _startup_lines(head, candidate)
@@ -201,11 +191,10 @@ def startup_package(cfg, cwd: str) -> str:
             if len('\n'.join(lines + [legacy] + ([minimal_index] if minimal_index else []))) <= CONTEXT_CAP:
                 lines.append(legacy)
         if minimal_index:
-            lines.append(minimal_index)  # held against status items, then enriched once items are admitted
+            lines.append(minimal_index)
         return lines
 
     if len(fixed) > CONTEXT_CAP:
-        # Head alone overflows (a very long vault or note path): keep whole lines only, never a slice.
         health = next((line for line in head if line.startswith('Capture health:')), '')
         essential = []
         for line in (health, pointer):
@@ -219,7 +208,6 @@ def startup_package(cfg, cwd: str) -> str:
                 chosen.append(line)
         return '\n'.join(chosen + essential)
     if len('\n'.join(fitted_lines(selection))) > CONTEXT_CAP:
-        # Not every section's first item fits: admit first items in startup order while they fit.
         selection = {key: [] for key in eligible}
         for key in status.STARTUP_ORDER:
             trial = {**selection, key: eligible[key][:1]}
@@ -237,7 +225,7 @@ def startup_package(cfg, cwd: str) -> str:
     if minimal_index and minimal_index in lines:
         base = [line for line in lines if line != minimal_index]
         richer = _note_index(note_text, CONTEXT_CAP - len('\n'.join(base)) - (1 if base else 0))
-        if richer:  # upgrade to counts, then dates, only after status items are admitted
+        if richer:
             lines = base + [richer]
     recent_budget = CONTEXT_CAP - len('\n'.join(lines)) - (1 if recent else 0)
     recent = _fit_recent(recent, recent_budget)
@@ -260,13 +248,12 @@ def _fit_recent(recent, budget):
     if len(kept) == len(entries):
         return prefix + '; '.join(kept)
     if not kept:
-        return ''  # a lone marker says nothing; the section index names the sessions instead
+        return ''
     candidate = prefix + '; '.join(kept + ['…'])
     return candidate if len(candidate) <= budget else prefix + '; '.join(kept)
 
 
 def _startup_lines(head, selection):
-    """Section headings in startup order, with compact source refs so each item takes less of the cap."""
     from . import status
     lines = list(head)
     for key in status.STARTUP_ORDER:
@@ -277,25 +264,22 @@ def _startup_lines(head, selection):
 
 
 def _compact_ref(ref):
-    """Session date and evidence anchor, e.g. (2026-10-17#e2). The project page keeps the full link."""
     from . import status
     date, anchor = status._ref_date(ref), re.search(r'#e\d+', ref)
     return f"({date}{anchor[0]})" if date and anchor else ref
 
 
 def is_devin_env() -> bool:
-    """True inside a Devin CLI/Desktop session (its hooks inherit the agent's environment)."""
     return bool(os.environ.get("CHISEL_SESSION_DB") or os.environ.get("DEVIN_TRACEPARENT")
                 or os.environ.get("AI_AGENT", "").startswith("devin"))
 
 
 def session_start(cfg, agent: str, sid: str, cwd: str) -> dict:
-    """Record the start as a hook event (no capture is queued) and return the startup context, if any."""
     from .pipeline import open_manifest
     if sid:
         man = open_manifest(cfg)
         try:
-            # Devin fires both the picked-up .claude hook and its own config hook; one context per start.
+            # Devin can fire both .claude and native hooks for one start.
             if time.time() - man.last_event_ts(agent, sid, "start") < 10:
                 return {}
             man.record_event(agent, sid, "start")
@@ -309,7 +293,7 @@ def main(agent: str) -> int:
     out = {}
     try:
         if os.environ.get(CAPTURE_ENV):
-            return 0  # inside our own pipeline: never capture the capturer
+            return 0
         raw = sys.stdin.read()
         payload = json.loads(raw) if raw.strip() else {}
         from . import config, worker
@@ -321,8 +305,7 @@ def main(agent: str) -> int:
         cwd = payload.get("cwd") or os.environ.get("DEVIN_PROJECT_DIR") or os.getcwd()
         src = payload.get("transcript_path") or ""
         if sid and not src and (agent == "devin" or is_devin_env()):
-            # Devin picks up the .claude hook too. Its payloads carry no transcript_path, so remap
-            # argv's agent only when a Devin transcript actually exists for this session id.
+            # Devin hook payloads omit transcript_path, so accept the remap only with a matching transcript.
             from .adapters import find_devin_transcript
             found = find_devin_transcript(sid)
             if found:
@@ -334,12 +317,12 @@ def main(agent: str) -> int:
                 return 0
             worker.enqueue(cfg, agent, sid, event="end" if event == "SessionEnd" else "turn", source=src, cwd=cwd)
         worker.spawn_detached()
-    except Exception as e:  # noqa: BLE001 - a memory hook must never break an agent turn
+    except Exception as e:
         try:
             from . import config
             from .logutil import log
             log(config.load(), "hook-error", agent=agent, error=f"{type(e).__name__}: {e}")
-        except Exception:  # noqa: BLE001
+        except Exception:
             pass
     finally:
         sys.stdout.write(json.dumps(out))

@@ -9,9 +9,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from agentmem import adapters, pipeline  # noqa: E402
-from agentmem.manifest import Manifest  # noqa: E402
-import fixtures as fx  # noqa: E402
+from agentmem import adapters, pipeline
+from agentmem.manifest import Manifest
+import fixtures as fx
 
 
 class LostPolicy(unittest.TestCase):

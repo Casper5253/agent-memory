@@ -1,11 +1,3 @@
-"""Frozen knowledge evaluation harness for baseline and reliability checkouts.
-
-Usage:
-    python -I tools/evaluate_knowledge.py --arm baseline --fixtures tests/fixtures/knowledge --output .audit/b0
-
-Exit codes: 0 pass, 1 failed adoption gate, 2 invalid setup, 3 inconclusive.
-Stdlib only. Never touches the real vault. Never calls a model or the network.
-"""
 import argparse
 import copy
 import csv
@@ -32,14 +24,13 @@ EXIT_PASS, EXIT_FAIL, EXIT_SETUP, EXIT_INCONCLUSIVE = 0, 1, 2, 3
 
 
 def repo_tmp():
-    """Return the repository-local scratch directory; never use /tmp or %TEMP%."""
     tmp = ROOT / ".audit" / "tmp"
     tmp.mkdir(parents=True, exist_ok=True)
     return tmp
 
 
 class SetupError(Exception):
-    """A fixture or runtime precondition is violated."""
+    pass
 
 
 def sha256_file(path):
@@ -146,7 +137,6 @@ def _replace_placeholders_in_json(obj, work, vault):
 
 
 def _copy_transcript(src, dest, work, vault):
-    """Copy a transcript, substituting {WORK} and {VAULT} with temp paths."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     text = src.read_text(encoding="utf-8")
     if src.suffix == ".jsonl":
@@ -173,11 +163,6 @@ def _copy_transcript(src, dest, work, vault):
 
 
 def _make_replay_summarizer(responses_by_digest):
-    """Return a summarizer that returns the fixture response matching the digest text.
-
-    The mapping is keyed by SHA-256 of the exact digest the pipeline builds, so the
-    response is tied to the specific session and part being captured.
-    """
     def _summarize(digest_text, timeout=0):
         key = sha256_bytes(digest_text.encode("utf-8"))
         if key not in responses_by_digest:
@@ -190,7 +175,6 @@ def _make_replay_summarizer(responses_by_digest):
 
 
 def _noop_consolidator(state, summary, link, date, timeout=0):
-    """Avoid real model calls during project-note reconciliation."""
     return state or "", 0.0
 
 
@@ -235,7 +219,6 @@ def run_pipeline_for_corpus(vault, work, home, corpus, project_roots, qmd_index,
     if not transcripts_dir.is_dir():
         raise SetupError(f"transcripts directory not found: {transcripts_dir}")
 
-    # Copy every transcript into the temp vault and resolve source paths.
     source_paths = {}
     opencode_sources = {}
     missing_response = []
@@ -264,7 +247,6 @@ def run_pipeline_for_corpus(vault, work, home, corpus, project_roots, qmd_index,
             for pid, project in project_roots.items():
                 store.register_project(pid, project["name"], project["roots"], privacy=project["policy"], mode="shadow")
 
-    # Replay opencode exports from the copied local JSON files instead of calling CLI.
     original_export_opencode = None
     original_repo_head = None
     from agentmem import projects as projects_module
@@ -288,8 +270,6 @@ def run_pipeline_for_corpus(vault, work, home, corpus, project_roots, qmd_index,
     previous_git_ceiling = os.environ.get("GIT_CEILING_DIRECTORIES")
     os.environ["GIT_CEILING_DIRECTORIES"] = isolated_environment(vault, home)["GIT_CEILING_DIRECTORIES"]
     try:
-        # Pre-compute digest -> summary_response so the replay summarizer can identify
-        # the exact session and part from the digest the pipeline will build.
         responses_by_digest = {}
         for sess in corpus.get("sessions", []):
             sid = sess["session_id"]

@@ -1,9 +1,3 @@
-"""Attribute each capture part using deterministic content signals and user-authored pins.
-
-_meta/projects.json: {"projects": [{"name": "...", "roots": ["C:\\..."], "status": "active|archived"}]}
-Mapped roots define candidates. The cwd resolver remains the fallback and SessionStart source.
-Linked worktrees share their parent repository's project.
-"""
 import json
 import os
 import re
@@ -29,7 +23,6 @@ def _norm(p: str) -> str:
 
 
 def repository_root(cwd):
-    """Resolve linked worktrees through Git's commondir, without changing their map."""
     if not cwd:
         return ""
     for cur in (Path(cwd), *Path(cwd).parents):
@@ -70,8 +63,6 @@ def _routing_cwd(cwd, data):
             if marker.is_dir():
                 break
             if marker.is_file():
-                # A deliberately mapped nested project owns its root even when the
-                # containing directory happens to be a linked worktree.
                 if any(_is_under(_norm(cwd), _norm(root)) and _norm(root) != _norm(cur)
                        and _is_under(_norm(root), _norm(cur))
                        for proj in data["projects"] for root in proj.get("roots", [])):
@@ -98,11 +89,10 @@ def title_case(folder: str) -> str:
 
 
 def _derive(cwd: str) -> "tuple[str, str] | None":
-    """(name, root) for an unmapped directory, or None for Unsorted."""
     n = _norm(cwd)
-    if n == _norm(HOME):  # home-level sessions are about the agent environment itself
+    if n == _norm(HOME):
         return ENVIRONMENT, os.path.normpath(cwd)
-    if n == _norm(PROJECTS_ROOT):  # the Projects root itself is generic (tests, cross-project work): Unsorted
+    if n == _norm(PROJECTS_ROOT):
         return None
     for h in (HOME / ".codex", HOME / ".claude", HOME / ".agents", HOME / ".config" / "opencode"):
         if _is_under(n, _norm(h)):
@@ -121,13 +111,12 @@ def _derive(cwd: str) -> "tuple[str, str] | None":
 
 
 GENERIC_DIRS = (HOME, PROJECTS_ROOT, HOME / "Documents", HOME / "Desktop", HOME / "Downloads")
-CODEX_SCRATCH = HOME / "Documents" / "Codex"   # Codex desktop's per-task scratch folders
+CODEX_SCRATCH = HOME / "Documents" / "Codex"
 _ABS_PATH = re.compile(r"(?:[A-Za-z]:[\\/]|~[\\/])[^\s\"'<>|*?`]+")
 _STOP_NAMES = {"projects", "project", "documents", "codex", "claude", "opencode", "agents", "memory", "notes", "archive", "work", "src", "app"}
 
 
 def is_generic(cwd: str) -> bool:
-    """A working directory that says nothing about which project the session was about."""
     n = _norm(cwd)
     return any(n == _norm(g) for g in GENERIC_DIRS) or _is_under(n, _norm(CODEX_SCRATCH))
 
@@ -141,50 +130,6 @@ def _explicit(path: str, data: dict) -> "str | None":
             if _is_under(target, r) and len(r) > best_len:
                 best, best_len = proj["name"], len(r)
     return best
-
-
-def infer_from_paths(paths, data: dict) -> "str | None":
-    """Majority project among concrete file locations (explicit roots or a real folder under Documents\\Projects)."""
-    votes = {}
-    for p in paths:
-        p = os.path.expanduser(str(p).strip().rstrip(".,;:)"))
-        if not os.path.isabs(p) or is_generic(p):
-            continue
-        name = _explicit(p, data)
-        if name is None:
-            d = _derive(p if os.path.isdir(p) else os.path.dirname(p))
-            name = d[0] if d and d[0] != ENVIRONMENT else None
-        if name:
-            votes[name] = votes.get(name, 0) + 1
-    if not votes:
-        return None
-    ranked = sorted(votes.items(), key=lambda kv: -kv[1])
-    return ranked[0][0] if len(ranked) == 1 or ranked[0][1] > ranked[1][1] else None
-
-
-def infer_from_text(text: str, data: dict) -> "str | None":
-    """Paths mentioned in the text first, then project names / folder names mentioned (unique best match)."""
-    if not text:
-        return None
-    by_path = infer_from_paths(_ABS_PATH.findall(text), data)
-    if by_path:
-        return by_path
-    low = text.lower()
-    scores = {}
-    for proj in data["projects"]:
-        names = {proj["name"]} | {Path(r).name for r in proj.get("roots", [])}
-        for n in names:
-            n = n.strip()
-            if len(n) < 4 or n.lower() in _STOP_NAMES:
-                continue
-            pattern = r"(?<![\w-])" + re.escape(n.lower()).replace(r"\ ", r"[\s_-]+").replace(r"\-", r"[\s_-]+") + r"(?![\w-])"
-            hits = len(re.findall(pattern, low))
-            if hits:
-                scores[proj["name"]] = scores.get(proj["name"], 0) + hits
-    if not scores:
-        return None
-    ranked = sorted(scores.items(), key=lambda kv: -kv[1])
-    return ranked[0][0] if len(ranked) == 1 or ranked[0][1] > ranked[1][1] else None
 
 
 @dataclass
@@ -280,6 +225,8 @@ def _add_path_candidates(data, paths, cache):
                 continue
             directory = path if os.path.isdir(path) else os.path.dirname(path)
         derived = _derive(repository or _routing_cwd(directory, data))
+        if repository and (not derived or derived[0] != ENVIRONMENT) and not is_generic(repository):
+            derived = (title_case(Path(repository).name), repository)
         if not derived or derived[0] == ENVIRONMENT or not Path(derived[1]).is_dir():
             continue
         name, root = derived
@@ -353,7 +300,6 @@ def resolve_session(cwd: str, map_path: Path, files=(), text: str = "", create: 
 
 
 def note_path(vault: Path, project: str) -> Path:
-    """Active projects live in 1-Projects; an archived project keeps its note in 4-Archive."""
     active = vault / "1-Projects" / project / f"{project}.md"
     archived = vault / "4-Archive" / project / f"{project}.md"
     return archived if archived.exists() and not active.exists() else active

@@ -1,8 +1,3 @@
-"""Deterministic extraction: digest, quality gate and model-free fallback summary.
-
-Everything here is redacted. The digest is what a summarizer sees; it is bounded and never contains
-tool outputs or raw transcript records.
-"""
 import hashlib
 import os
 import re
@@ -21,16 +16,16 @@ _SENTENCE = re.compile(r"(?<=[.!?])\s+")
 @dataclass
 class Digest:
     prompts: list = field(default_factory=list)
-    answers: list = field(default_factory=list)        # final assistant message per turn
+    answers: list = field(default_factory=list)
     commands: list = field(default_factory=list)
-    files: list = field(default_factory=list)           # modified files, deduped, in order
+    files: list = field(default_factory=list)
     decision_lines: list = field(default_factory=list)
     assistant_chars: int = 0
-    recent: list = field(default_factory=list)          # last assistant messages (for prompt-less ranges)
+    recent: list = field(default_factory=list)
     tool_calls: int = 0
     git_commits: list = field(default_factory=list)
     git_files: list = field(default_factory=list)
-    text: str = ""                                      # bounded summarizer input
+    text: str = ""
     sha: str = ""
 
     @property
@@ -50,7 +45,6 @@ def _short(s: str, n: int) -> str:
 
 
 def _norm_path(p: str, cwd: str) -> str:
-    """Path relative to the session's cwd when inside it (mixed / and \\ separators are common on Windows)."""
     p = os.path.normpath(p.strip().strip("'\""))
     if cwd:
         base = os.path.normpath(cwd)
@@ -115,7 +109,6 @@ def _gate(d: Digest, min_prompts: int, min_chars: int) -> tuple:
 
 
 def _git(t: Transcript, *args: str) -> str | None:
-    """Output of a git command run in the session directory, or None when git cannot answer (e.g. no commits yet)."""
     try:
         result = subprocess.run(["git", "-C", t.cwd, *args], capture_output=True, text=True, timeout=4, creationflags=NO_WINDOW)
     except (OSError, subprocess.SubprocessError):
@@ -124,13 +117,6 @@ def _git(t: Transcript, *args: str) -> str | None:
 
 
 def _git_session_evidence(t: Transcript) -> tuple[list, list]:
-    """Return commits and still-dirty paths that changed under the session directory during its window.
-
-    Git paths are relative to the repository root, so they are resolved from the toplevel and reported relative to
-    the session directory. Each query is scoped to that directory, so sibling projects contribute nothing. A commit
-    counts only when the transcript shows it, by short hash or exact subject, because another session can commit in
-    the same directory during this window.
-    """
     if not t.cwd or not t.started:
         return [], []
     top = _git(t, "rev-parse", "--show-toplevel")
@@ -178,7 +164,6 @@ def _timestamp(value):
 
 
 def _render(t: Transcript, d: Digest, cap: int) -> str:
-    """Prompts and answers interleaved by turn, then files and commands. Middle turns are trimmed first."""
     head = [f"AGENT: {t.agent}", f"WORKING DIRECTORY: {t.cwd}", f"SESSION TITLE: {t.title or '-'}", ""]
     tail = ["", "FILES MODIFIED:"] + [f"- {f}" for f in d.files[:80]]
     if d.git_commits:
@@ -199,7 +184,7 @@ def _render(t: Transcript, d: Digest, cap: int) -> str:
     keep_head, middle = turns[:2], turns[2:]
     trimmed = False
     while middle and sum(len(x) + 1 for x in keep_head + middle) > budget:
-        middle.pop(0)  # drop the oldest middle turn; the first turn and the latest turns carry the story
+        middle.pop(0)
         trimmed = True
     body = keep_head + (["--- [earlier turns trimmed] ---"] if trimmed else []) + middle
     text = "\n".join(head + body + tail)
@@ -207,7 +192,6 @@ def _render(t: Transcript, d: Digest, cap: int) -> str:
 
 
 def fallback_summary(t: Transcript, d: Digest) -> dict:
-    """Model-free summary. Clearly labelled; never invents decisions beyond quoted sentences."""
     first = _short(d.prompts[0], 300) if d.prompts else "(autonomous continuation, no new prompt)"
     title = _short(t.title or (d.prompts[0] if d.prompts else "session"), 60)
     return {

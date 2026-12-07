@@ -1,11 +1,5 @@
-// agentmem capture plugin for OpenCode (installed by agent-memory/install.py; reinstalling overwrites this file).
-// OpenCode has no session-end hook: each `session.idle` (end of a turn) records activity, and agentmem
-// captures the session once it has been idle for the settle window. The worker exports the transcript
-// with `opencode export --pure`, so this plugin never loads inside the capture process (no recursion).
-//
-// Startup context: OpenCode calls `experimental.chat.system.transform` with {sessionID, model} and an output
-// whose `system` array becomes the system prompt (opencode 1.18.27, the prompt builder that triggers it).
-// The startup package is the same one Claude and Codex get at SessionStart, produced by `run.py hook opencode`.
+// OpenCode has no session-end hook; turn idle events let the worker capture after the settle window.
+// `opencode export --pure` keeps this plugin out of the capture process, preventing recursion.
 
 import { spawn } from "node:child_process";
 
@@ -48,7 +42,7 @@ export function runStartHook(sessionID, directory) {
 }
 
 function enqueue(sessionID, directory) {
-  if (process.env.AGENTMEM_CAPTURE) return; // inside our own pipeline
+  if (process.env.AGENTMEM_CAPTURE) return;
   try {
     const child = spawn(
       PYTHON,
@@ -58,11 +52,10 @@ function enqueue(sessionID, directory) {
     child.on("error", () => {});
     child.unref();
   } catch {
-    // memory capture must never disturb the agent
+    // Capture must never disturb the agent.
   }
 }
 
-// One startup run per session, cached for the life of the plugin process. A failed run caches as empty.
 export function createPlugin(run = runStartHook) {
   return async ({ directory } = {}) => {
     const startup = new Map();
@@ -70,7 +63,7 @@ export function createPlugin(run = runStartHook) {
       event: async ({ event }) => {
         const props = event?.properties ?? {};
         const info = props.info;
-        if (info?.id && info.parentID) childSessions.add(info.id); // subagent sessions belong to their parent
+        if (info?.id && info.parentID) childSessions.add(info.id);
         if (event?.type !== "session.idle" && event?.type !== "session.compacted") return;
         const sessionID = props.sessionID;
         if (typeof sessionID !== "string" || !sessionID || childSessions.has(sessionID)) return;

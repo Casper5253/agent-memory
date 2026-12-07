@@ -196,7 +196,6 @@ def live_guard(session_ids, project, live_config):
 
 
 def app_entry(code_root, argv):
-    """Observe model calls and detached workers without changing selected application decisions."""
     sys.path.insert(0, str(code_root))
     from agentmem import cli, llm, worker
     original = llm._run

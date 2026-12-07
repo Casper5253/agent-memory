@@ -1,4 +1,3 @@
-"""P1b lifecycle contracts: hook event history, retry without a final skip, failure visibility, manifest migration."""
 import shutil
 import sqlite3
 import sys
@@ -13,7 +12,7 @@ from agentmem import worker
 from agentmem.manifest import Manifest
 from fixtures import make_vault
 
-# The schema as shipped before P1b. Frozen here so the migration test builds a real v0 manifest.
+# Frozen old schema; the migration test needs a real v0 manifest.
 V0_SCHEMA = """
 CREATE TABLE IF NOT EXISTS sessions (
   agent TEXT NOT NULL, session_id TEXT NOT NULL,
@@ -93,7 +92,7 @@ class RetryTests(unittest.TestCase):
     def fail_times(self, times, error='FileNotFoundError: no transcript for codex:missing-tx-0001', now=0, **kw):
         for _ in range(times):
             self.man.fail('codex', 'missing-tx-0001', error, now=now, **kw)
-            now += 10_000  # beyond the largest backoff, so the next fail is not gated
+            now += 10_000
         return now
 
     def test_session_past_five_attempts_is_still_retried(self):
@@ -112,7 +111,7 @@ class RetryTests(unittest.TestCase):
         self.assertEqual(self.man.get('codex', 'missing-tx-0001')['next_try'], 1_000 + 3600)
 
     def test_missing_transcript_is_never_marked_skipped(self):
-        self.man.mark('codex', 'missing-tx-0001', last_activity=1)  # past the 48h grace period
+        self.man.mark('codex', 'missing-tx-0001', last_activity=1)
         self.fail_times(5, now=1_000_000, exists=lambda row: False)
         row = self.man.get('codex', 'missing-tx-0001')
         self.assertEqual(row['status'], 'lost')

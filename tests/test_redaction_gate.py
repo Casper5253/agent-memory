@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from agentmem import notes  # noqa: E402
+from agentmem import notes
 
 WRITER_GATES = {
     "agentmem/notes.py": {

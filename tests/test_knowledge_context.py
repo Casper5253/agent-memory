@@ -1,4 +1,3 @@
-"""Synthetic context contract checks against the real store and CLI."""
 import json
 import os
 import subprocess

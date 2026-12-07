@@ -62,7 +62,7 @@ class RetirementTests(unittest.TestCase):
         counts = retire.summary(plan)['fragments'][0]
         self.assertEqual((1, 1, 3), (counts['state_items_copied'], counts['pending_items_copied'], counts['files_moved']))
         self.assertEqual(1, counts['links_rewritten'])
-        self.assertGreaterEqual(counts['links_at_risk'], 1)  # History.md is not a unique filename.
+        self.assertGreaterEqual(counts['links_at_risk'], 1)
         retire.apply_plan(plan)
         parent = (self.vault / '1-Projects/Parent/History.md').read_bytes().decode('utf-8')
         self.assertIn(self.page, parent)

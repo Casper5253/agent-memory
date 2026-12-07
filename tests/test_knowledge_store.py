@@ -1,4 +1,3 @@
-"""Synthetic service-level acceptance for the opt-in knowledge store."""
 import json
 import os
 import sqlite3
@@ -158,7 +157,6 @@ class StoreCase(unittest.TestCase):
         (repo / ".gitignore").write_text("knowledge.sqlite\n", encoding="utf-8")
         with KnowledgeStore.create(path) as fixture:
             self.assertEqual(fixture.integrity_check(), "ok")
-        # A tracked artifact is not ignored, even if its filename matches an ignore rule.
         git("add", "-f", "knowledge.sqlite")
         self.assertCode("unignored_database", lambda: KnowledgeStore.create(path))
         backup = repo / "second.sqlite"

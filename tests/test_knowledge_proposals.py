@@ -1,4 +1,3 @@
-"""Synthetic tests for WP-03 proposal pipeline and fixture validator path."""
 import json
 import inspect
 import os
@@ -87,7 +86,6 @@ class ProposalCase(unittest.TestCase):
 
 
 class FixtureValidatorPath(ProposalCase):
-    """Every proposal fixture bound to a real imported source and run through the store validator."""
 
     def _error_mapping(self, error_code: str) -> tuple:
         mapping = {
@@ -163,7 +161,6 @@ class ModelInputAndPrivacy(ProposalCase):
                 source_id = self.import_source(session=privacy, project_id=pid,
                                                excerpt="Text with " + canary,
                                                privacy="model_allowed" if privacy == "excluded" else privacy)
-                # Flip to excluded after import so the source exists but the policy blocks the model call.
                 if privacy == "excluded":
                     self.store.db.execute("UPDATE projects SET privacy='excluded' WHERE id=?", (pid,))
                 called = []
@@ -285,7 +282,6 @@ class LifecycleRegressions(ProposalCase):
             inp = kprop.build_proposal_input(store, sid, max_input_units=1800)
         self.assertLessEqual(len(kprop.serialize_model_input(inp).encode()), 5400)
         self.assertTrue(inp["sources"][0]["truncated"])
-        # The full persisted source must not make evidence outside the supplied prefix eligible.
         body = json.loads(self.output(sid))
         body["claims"][0]["evidence"][0].update(start=5500, end=5503)
         self.assertCode("evidence_range", lambda: kprop.extract_and_apply(

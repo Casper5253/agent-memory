@@ -10,11 +10,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from agentmem import adapters, pipeline  # noqa: E402
-from agentmem.config import Config  # noqa: E402
-from agentmem.manifest import Manifest  # noqa: E402
+from agentmem import adapters, pipeline
+from agentmem.config import Config
+from agentmem.manifest import Manifest
 from fixtures import (SUBSTANTIAL, fake_consolidate, fake_summarize, make_vault, write_jsonl,
-                      claude_lines, codex_lines, ts)  # noqa: E402
+                      claude_lines, codex_lines, ts)
 
 
 class OrphanTranscriptRecoveryTests(unittest.TestCase):
@@ -32,7 +32,6 @@ class OrphanTranscriptRecoveryTests(unittest.TestCase):
         marker.write_text("gitdir: nonexistent", encoding="utf-8")
 
     def test_devin_session_without_hook_is_captured_after_settle_window(self):
-        """20 Nov: no Devin hook importer loads on this build, so no Devin session was captured after 17 Nov."""
         import sqlite3
         sid = "synthetic-devin-one"
         devin_cli = self.root / "devin-cli"

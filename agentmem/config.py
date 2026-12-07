@@ -1,4 +1,3 @@
-"""Paths and tunables. Everything resolves from the vault root; nothing else is written."""
 import json
 import os
 from dataclasses import dataclass, field
@@ -7,7 +6,7 @@ from pathlib import Path
 HOME = Path.home()
 RUNTIME = Path(os.environ.get("AGENTMEM_HOME", HOME / ".agents" / "memory"))
 AGENTS = ("claude", "codex", "opencode", "devin")
-CAPTURE_ENV = "AGENTMEM_CAPTURE"  # set inside any process the pipeline launches; hooks no-op when present
+CAPTURE_ENV = "AGENTMEM_CAPTURE"
 
 
 @dataclass
@@ -16,22 +15,22 @@ class Config:
     claude_transcripts_root: Path = field(default_factory=lambda: HOME / ".claude" / "projects")
     codex_transcripts_root: Path = field(default_factory=lambda: HOME / ".codex" / "sessions")
     opencode_db: Path = field(default_factory=lambda: HOME / ".local" / "share" / "opencode" / "opencode.db")
-    devin_transcripts_root: "Path | None" = None  # None: the Devin CLI data dir found at run time
-    snapshots_root: Path = field(default_factory=lambda: RUNTIME / "snapshots")  # raw transcripts, outside the vault
-    summarizer: str = "claude-haiku"      # "claude-haiku" | "none"
-    settle_minutes: int = 20               # no new transcript bytes for this long == session over
+    devin_transcripts_root: "Path | None" = None
+    snapshots_root: Path = field(default_factory=lambda: RUNTIME / "snapshots")
+    summarizer: str = "claude-haiku"
+    settle_minutes: int = 20
     discovery_max_per_drain: int = 25
     min_user_prompts: int = 2
     min_assistant_chars: int = 1500
-    digest_char_cap: int = 45_000          # ~12k tokens fed to the summarizer, never the raw transcript
+    digest_char_cap: int = 45_000
     llm_timeout_s: int = 180
     lock_timeout_s: float = 30.0
-    max_attempts: int = 12                 # transient capture errors go terminal ('lost') after this
-    error_max_age_days: int = 7            # or once the session is this old
-    error_grace_hours: int = 48            # a missing transcript must stay missing for a session this old
+    max_attempts: int = 12
+    error_max_age_days: int = 7
+    error_grace_hours: int = 48
     embeddings: bool = True
-    auto_index: bool = True                # refresh QMD after a capture
-    qmd_index: str = ""                    # named QMD index ("" = default, shared with the qmd skill/MCP)
+    auto_index: bool = True
+    qmd_index: str = ""
     excluded_roots: list = field(default_factory=list)
     knowledge_mode: str = "off"
     knowledge_db: str = "_meta/knowledge.sqlite"
@@ -103,7 +102,6 @@ class Config:
         return self.snapshots_root
 
     def snapshot_path(self, agent: str, session_id: str) -> Path:
-        """Where the end hook keeps its copy of the transcript, so a cleanup cannot lose it."""
         return self.snapshots_dir / f"{agent}-{session_id}.snapshot"
 
     @property
@@ -127,7 +125,6 @@ class Config:
 
 
 def load(vault: "str | Path | None" = None) -> Config:
-    """Vault comes from the argument, then OBSIDIAN_VAULT_PATH, then ~/.agents/memory/config.json."""
     settings = {}
     cfg_file = RUNTIME / "config.json"
     if cfg_file.exists():

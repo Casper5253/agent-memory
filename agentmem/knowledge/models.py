@@ -1,4 +1,3 @@
-"""Typed inputs and results for the version 1 knowledge service."""
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any

@@ -1,4 +1,3 @@
-"""WP-00 knowledge contracts: fixture schema, grader anti-gaming, evaluator isolation."""
 import hashlib
 import json
 import os
@@ -201,7 +200,6 @@ class GraderAntiGaming(unittest.TestCase):
             vault = tmp / "vault"
             for d in ("_meta/queue", "_meta/locks", "_meta/logs", "0-Sessions", "1-Projects"):
                 (vault / d).mkdir(parents=True, exist_ok=True)
-            # Record one capture while the corpus expects two session parts.
             man = Manifest(vault / "_meta" / "manifest.sqlite")
             try:
                 man.db.execute("INSERT INTO captures(agent, session_id, part, note_path, project, title, date, summarizer, consolidated, captured_at) VALUES (?,?,1,'0-Sessions/fake.md','Alpha','fake','2026-10-01','none',1,?)", ("claude", "fake-sess", time.time()))
@@ -259,18 +257,14 @@ class EvaluatorIsolation(unittest.TestCase):
             qmd_index = tmp / "qmd_index"
             vault, work, home, _ = ev.make_temp_vault(tmp, corpus, qmd_index=qmd_index)
 
-            # In-process Config must use the temp QMD index, not the shared default.
             cfg = AgentMemConfig(vault=vault, summarizer="none", settle_minutes=0,
                                  auto_index=False, embeddings=False, qmd_index=str(qmd_index))
             self.assertTrue(Path(cfg.qmd_index).resolve().is_relative_to(tmp.resolve()))
             self.assertNotEqual(cfg.qmd_index, "")
 
-            # Subprocess config.json must point at the temp index too.
             config = json.loads((home / "config.json").read_text(encoding="utf-8"))
             self.assertEqual(config.get("qmd_index"), str(qmd_index))
 
-            # run_mem_command must send only temp paths, drop the recursion guard, and
-            # keep QMD's named index cache inside the temp dir.
             captured = {}
             def fake_run(cmd, **kwargs):
                 captured["env"] = kwargs.get("env", {})
@@ -426,12 +420,9 @@ class EvaluatorFixes(unittest.TestCase):
             )
             self.assertIn(r.returncode, (0, 1, 3), r.stderr)
             result = json.loads((out / "result.json").read_text(encoding="utf-8"))
-            # The eval must use a temp dir under the repo scratch area.
             self.assertTrue(result["temp_dir"].startswith(str(ROOT / ".audit" / "tmp")))
-            # Per-query provenance is recorded.
             self.assertTrue(all("qmd_used" in o for o in result["per_query"]))
             if result["qmd_status"] == "ok":
-                # The named QMD index path must be inside that temp dir, not the shared cache.
                 qmd_sqlite = Path(result["qmd_index_path"])
                 self.assertTrue(qmd_sqlite.resolve().is_relative_to(Path(result["temp_dir"]).resolve()))
 

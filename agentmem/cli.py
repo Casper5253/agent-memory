@@ -1,9 +1,3 @@
-"""`mem` — retrieval and operations CLI shared by every agent.
-
-Retrieval:  search, sessions, note, projects
-Operations: stats, index, capture, consolidate, retry, pause, resume, doctor
-Plumbing:   hook, enqueue, worker
-"""
 import argparse
 import json
 import os
@@ -26,7 +20,6 @@ def _rel(cfg, p) -> str:
         return str(p)
 
 
-# ----------------------------------------------------------------------------- retrieval
 def cmd_search(args):
     from .search import search
     cfg = _cfg(args)
@@ -140,7 +133,6 @@ def cmd_projects(args):
     return 0
 
 
-# ----------------------------------------------------------------------------- operations
 def cmd_stats(args):
     from .pipeline import discovery_backlog, open_manifest
     from .search import qmd_cmd, _qmd
@@ -161,7 +153,7 @@ def cmd_stats(args):
         try:
             out = _qmd(["status"], timeout=60, index=cfg.qmd_index).stdout.decode("utf-8", "replace")
             s["qmd"] = {k: v.strip() for k, v in re.findall(r"(?m)^\s*(Total|Vectors|Size):\s*(.+)$", out)}
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             s["qmd"] = f"error: {e}"
     else:
         s["qmd"] = "not installed"
@@ -281,7 +273,6 @@ def cmd_doctor(args):
     return 0 if checks["vault"] and checks["manifest_writable"] else 1
 
 
-# ----------------------------------------------------------------------------- plumbing
 def cmd_hook(args):
     from .hook import main
     return main(args.agent)

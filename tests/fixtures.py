@@ -1,4 +1,3 @@
-"""Synthetic transcripts for all three agents, plus fake model functions. No network, no real agents."""
 import json
 import re
 import sqlite3
@@ -58,9 +57,7 @@ def ts(minutes_ago: float = 0) -> str:
     return (datetime.now(timezone.utc) - timedelta(minutes=minutes_ago)).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
-# ------------------------------------------------------------------------- Claude Code JSONL
 def claude_lines(sid, cwd, turns, minutes_ago=30):
-    """turns: list of (prompt, answer, [edited files], [commands])."""
     out = []
     t = minutes_ago
     for prompt, answer, files, cmds in turns:
@@ -83,7 +80,6 @@ def write_jsonl(path: Path, records, append=False):
             fh.write(json.dumps(r) + "\n")
 
 
-# ------------------------------------------------------------------------- Codex rollout JSONL
 def codex_lines(sid, cwd, turns, minutes_ago=30):
     out = [{"type": "session_meta", "timestamp": ts(minutes_ago), "payload": {"id": sid, "cwd": cwd}},
            {"type": "response_item", "timestamp": ts(minutes_ago), "payload": {"type": "message", "role": "user",
@@ -105,7 +101,6 @@ def codex_lines(sid, cwd, turns, minutes_ago=30):
     return out
 
 
-# ------------------------------------------------------------------------- OpenCode export JSON
 def opencode_export(sid, cwd, turns):
     msgs = []
     base = int(time.time() * 1000) - 30 * 60_000
@@ -152,7 +147,6 @@ SWITCH = [
 TRIVIAL = [("what time is it?", "It is noon.", [], [])]
 
 
-# ------------------------------------------------------------------------- fake model functions
 def fake_summarize(digest: str, timeout=0) -> dict:
     decisions = []
     if "Postgres instead of SQLite" in digest:

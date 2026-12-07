@@ -1,9 +1,3 @@
-"""Bridge completed captures into the project-scoped knowledge store.
-
-Builds redacted, bounded source packets from transcripts or legacy notes,
-resolves project identity and privacy, and imports at most once per capture.
-The post-capture seam catches store errors after immutable note publication.
-"""
 import hashlib
 import json
 import re
@@ -42,7 +36,6 @@ def _identity_key(agent: str, session_id: str, part: int) -> str:
 
 
 def _speaker(event, agent: str = "") -> str:
-    """Speaker classification per 04 heuristics."""
     if event.role == "assistant":
         return "assistant"
     if event.role != "user":
@@ -50,7 +43,6 @@ def _speaker(event, agent: str = "") -> str:
     if agent == "claude":
         return "user"
     text = event.text
-    # pasted heuristics: fenced/quoted blocks or very long single messages
     if re.search(r"```|~~~|(?m:^\s*>\s?)", text) or len(text) > 1500:
         return "pasted"
     return "user"
@@ -119,7 +111,6 @@ def _packet_dict(event, *, agent: str, session_id: str, part: int, note_path: st
 
 
 def _prioritized_text_events(events) -> list:
-    """User prompts and final assistant answers, first and last turns first."""
     candidates = []
     for ev in events:
         if ev.role == "user" and ev.kind == "text":
@@ -129,7 +120,6 @@ def _prioritized_text_events(events) -> list:
     n = len(candidates)
     if n <= 2:
         return candidates
-    # Treat consecutive pairs as turns: keep first turn, last turn, then middle.
     order = [0, 1, n - 2, n - 1]
     for i in range(2, n - 2):
         order.append(i)
@@ -155,11 +145,6 @@ def _cap_packets(packets: list[dict]) -> list[dict]:
 def build_receipt_packets(t: Transcript, repo_head: str | None = None, *, part: int = 1,
                           note_path: str = "", origin_group: str = "", privacy: str = "model_allowed",
                           original_messages: list | None = None, email_allowlist=None) -> list[dict]:
-    """Build capped redacted source packets for storage in a capture receipt.
-
-    No raw transcript is persisted; only redacted excerpts and original-range
-    hashes are kept. Tool-only events are skipped.
-    """
     events = _prioritized_text_events(t.events)
     packets = []
     recorded_at = _utc_now()
@@ -250,10 +235,6 @@ def _privacy_for(cfg: Config, project_name: str) -> str | None:
 
 
 def _ensure_project(store: KnowledgeStore, cfg: Config, project_name: str) -> str | None:
-    """Return project_id if enrolled, registering the project on first import.
-    
-    Also updates stored privacy when config privacy differs from stored.
-    """
     pid = _project_id_for(cfg, project_name)
     if pid is None:
         return None
@@ -262,7 +243,6 @@ def _ensure_project(store: KnowledgeStore, cfg: Config, project_name: str) -> st
         return None
     try:
         project = store.get_project(pid)
-        # Update privacy if config changed
         if project["privacy"] != privacy:
             store.update_project_privacy(pid, privacy)
     except Exception as exc:
@@ -307,14 +287,13 @@ def _sources_from_receipt(receipt: dict, privacy: str, email_allowlist=None) -> 
 
 @dataclass(frozen=True)
 class ImportOutcome:
-    status: str  # imported | skipped | error
+    status: str
     project_id: str | None = None
     import_result: object = None
     reason: str = ""
 
 
 def import_capture_for_receipt(cfg: Config, store: KnowledgeStore, receipt: dict) -> ImportOutcome:
-    """Import one completed capture into the knowledge store under policy."""
     project_name = receipt.get("project")
     if not project_name or project_name == "Unsorted":
         return ImportOutcome("skipped", reason="no_project")
@@ -347,7 +326,6 @@ def _store_for_cfg(cfg: Config, writable: bool = True) -> KnowledgeStore:
 
 def maybe_import_after_capture(cfg: Config, receipt: dict,
                                store: KnowledgeStore | None = None) -> ImportOutcome:
-    """Post-capture seam. No effect when knowledge_mode is off."""
     if cfg.knowledge_mode == "off":
         return ImportOutcome("skipped", reason="knowledge_mode_off")
     try:
@@ -372,7 +350,6 @@ def _load_receipt(cfg: Config, agent: str, session_id: str, part: int) -> dict |
 
 
 def scan_unimported_captures(cfg: Config, man, store: KnowledgeStore | None = None) -> list[ImportOutcome]:
-    """Durable scan of manifest captures that are not yet knowledge imports."""
     if cfg.knowledge_mode == "off":
         return []
     own_store = store is None
@@ -402,7 +379,6 @@ def scan_unimported_captures(cfg: Config, man, store: KnowledgeStore | None = No
                 outcomes.append(ImportOutcome("skipped", reason="invalid_receipt"))
                 continue
             if receipt is None:
-                # legacy note without receipt: synthesize a minimal receipt
                 receipt = {
                     "agent": row["agent"], "session_id": row["session_id"], "part": row["part"],
                     "project": row["project"], "digest_sha": row["digest_sha"],

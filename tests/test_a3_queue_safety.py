@@ -1,4 +1,3 @@
-"""A3: the hook queue is redacted at write and survives a mid-drain kill exactly once."""
 import json
 import sys
 import unittest
@@ -9,10 +8,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from agentmem import worker  # noqa: E402
-from agentmem.manifest import Manifest  # noqa: E402
-from agentmem.redact import MASK  # noqa: E402
-import fixtures as fx  # noqa: E402
+from agentmem import worker
+from agentmem.manifest import Manifest
+from agentmem.redact import MASK
+import fixtures as fx
 
 
 class QueueSafety(unittest.TestCase):

@@ -9,9 +9,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from agentmem import pipeline  # noqa: E402
-from agentmem.manifest import Manifest  # noqa: E402
-from fixtures import SUBSTANTIAL, SWITCH, fake_consolidate, fake_summarize, make_vault, write_jsonl, claude_lines  # noqa: E402
+from agentmem import pipeline
+from agentmem.manifest import Manifest
+from fixtures import SUBSTANTIAL, SWITCH, fake_consolidate, fake_summarize, make_vault, write_jsonl, claude_lines
 
 
 class LogicalSessionNoteTests(unittest.TestCase):

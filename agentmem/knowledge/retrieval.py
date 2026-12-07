@@ -1,4 +1,3 @@
-"""Read-only, project-scoped context from authoritative supported claims."""
 import json
 import math
 import re

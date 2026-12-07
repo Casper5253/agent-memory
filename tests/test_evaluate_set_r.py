@@ -1,4 +1,3 @@
-"""Set R package builder: refusal, blinding, shared budget, isolation. Synthetic vault and questions only."""
 import hashlib
 import json
 import random

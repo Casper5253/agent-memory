@@ -1,6 +1,3 @@
-"""Model-facing proposal pipeline: build input, call an isolated extractor, validate,
-persist, and apply. All authority stays in the store; this module only bridges.
-"""
 import json
 import queue
 import subprocess
@@ -19,7 +16,7 @@ from .store import KnowledgeStore
 
 _MAX_OUTPUT_BYTES = 32 * 1024
 _DEFAULT_INPUT_UNITS = 12000
-_BYTES_PER_UNIT = 3  # conservative offline fallback count
+_BYTES_PER_UNIT = 3
 _LEASE_SECONDS = 240
 _MODEL_TIMEOUT = 180
 
@@ -48,7 +45,6 @@ def _check_lease(store, lease):
 
 
 class _LeasedStore(KnowledgeStore):
-    """Check ownership inside the store's save/apply transactions, before commit."""
 
     def __init__(self, path, lease, email_allowlist=None):
         self.lease = lease
@@ -148,7 +144,6 @@ def _prompt_text() -> str:
 
 
 def _output_schema() -> dict:
-    """Service-owned output schema from 04a; appended to every model prompt."""
     return {
         "schema_version": 1,
         "entities": [
@@ -182,7 +177,6 @@ def _check_config_privacy(cfg: Config, project_id: str) -> None:
 
 
 def build_proposal_input(store: KnowledgeStore, source_id: str, max_input_units: int = _DEFAULT_INPUT_UNITS) -> dict:
-    """Read-only snapshot of one source group plus up to 20 relevant existing claims."""
     row = store.db.execute("SELECT project_id FROM sources WHERE id=?", (source_id,)).fetchone()
     if row is None:
         raise KnowledgeError("source_scope")
@@ -243,7 +237,6 @@ def build_proposal_input(store: KnowledgeStore, source_id: str, max_input_units:
 
 
 def serialize_model_input(input_dict: dict) -> str:
-    """Serialize prompt + data + service-owned output schema for the extractor."""
     payload = {"sources": input_dict["sources"], "existing_claims": input_dict["existing_claims"]}
     return (
         _prompt_text() + "\n\n"
@@ -258,7 +251,6 @@ def extract_and_apply(store_path: str, source_id: str, model_callable, *,
                       max_output_bytes: int = _MAX_OUTPUT_BYTES,
                       extractor_version: str = "v1", prompt_version: str = PROMPT_VERSION,
                       timeout_s: float = _MODEL_TIMEOUT, _lease: ExtractionLease | None = None) -> ApplyResult:
-    """Check current privacy, call the model outside DB locks, then apply as reported."""
     path = Path(store_path).resolve()
     with KnowledgeStore(path) as reader:
         input_dict = build_proposal_input(reader, source_id, max_input_units=max_input_units)
@@ -306,10 +298,6 @@ def process_pending_extract_jobs(store_path: str, model_callable, *, cfg: Config
                                  max_input_units: int = _DEFAULT_INPUT_UNITS,
                                  max_calls: int = 2, budget_s: float = 300,
                                  timeout_s: float = _MODEL_TIMEOUT) -> list:
-    """Durable extraction runner for queued jobs. Returns one result per processed job.
-    
-    max_calls counts only jobs that actually invoked the model (not blocked by privacy).
-    """
     path = Path(store_path).resolve()
     results = []
     model_call_count = 0

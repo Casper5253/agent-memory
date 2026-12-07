@@ -1,12 +1,3 @@
-"""Set R package builder: one blinded context package per (question, arm).
-
-Usage:
-    python -I tools/evaluate_set_r.py packages --vault PATH --questions PATH --arms b0,b1[,k0] [--store PATH] --out DIR
-
-Writes packages.jsonl (shuffled, no arm names) and key.json (package_id to question and arm).
-Every arm runs in its own copy of the vault, under the repo scratch directory, through the
-evaluator's isolated environment. The given vault is only copied, never written. Never calls a model.
-"""
 import argparse
 import json
 import math
@@ -41,11 +32,10 @@ PACKAGE_KEYS = ("package_id", "question", "project", "context_text", "citations"
 
 
 class SetupError(Exception):
-    """A precondition for a set R package run is not met."""
+    pass
 
 
 def tokens(text):
-    """Byte-fallback estimate used for every arm: ceil(UTF-8 bytes / 3)."""
     return math.ceil(len(text.encode("utf-8")) / 3)
 
 
@@ -88,7 +78,6 @@ def new_package_id(used):
 
 
 def fit(items):
-    """Keep items in order while the rendered context fits the shared budget."""
     kept = []
     for item in items:
         candidate = kept + [item]
@@ -123,7 +112,6 @@ def knowledge_items(arm, question):
 
 
 def knowledge_entries(response_items):
-    """Render context items as texts with citations. An unresolved item carries its competing claims as alternatives."""
     entries = []
     for item in response_items:
         claims = [item] if "statement" in item else item.get("alternatives", [])
@@ -240,20 +228,17 @@ def project_id_for(name):
 
 
 def project_config(vault, names):
-    """Knowledge config built in code, so the user's runtime config is never read."""
     return Config(vault=vault, knowledge_project_ids={name: project_id_for(name) for name in names},
                   project_privacy={name: PROJECT_PRIVACY for name in names})
 
 
 def load_fragment_map(sweep_plan):
-    """Merged fragment folder to target project, read from the applied sweep plan."""
     plan = json.loads(sweep_plan.read_text(encoding="utf-8"))
     return {normalized_name(entry["folder"]): entry["proposed_parent"]
             for entry in plan.get("fragments", []) if entry.get("auto_apply")}
 
 
 def session_notes(vault, names, fragments=None):
-    """Session notes of the named projects. A fragment name resolves to its target first. Malformed notes are listed."""
     wanted = {normalized_name(name): name for name in names}
     fragments = fragments or {}
     notes, skipped = [], []
@@ -279,7 +264,6 @@ def session_notes(vault, names, fragments=None):
 
 
 def session_receipt(note):
-    """Receipt shape the knowledge import path takes for a note without a capture receipt."""
     fields = note["fields"]
     return dict(agent=fields["agent"], session_id=fields["session_id"], part=note["part"], project=note["project"],
         digest_sha=kp.sha_text(note["text"]), note_path=note["path"], text=note["text"],

@@ -22,7 +22,6 @@ class Entry:
 
 
 def inventory(source):
-    """Top-level bullets own their continuation and nested lines; paragraphs retain line breaks."""
     entries, current, section, superseded_level = [], [], 'working_now', 0
     def flush():
         if current:
@@ -56,8 +55,6 @@ def inventory(source):
 
 
 def _convert(entries, date):
-    """Keep each occurrence in its own section; code applies the caps, git-live and text checks.
-    Superseded occurrences are never placed, so they reach history only."""
     sections = status.empty()
     for entry in entries:
         if entry.section in sections:

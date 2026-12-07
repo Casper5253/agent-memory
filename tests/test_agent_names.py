@@ -1,8 +1,3 @@
-"""Every agent a shipped integration names must be accepted by the mem CLI.
-
-20 Nov 2026: the OpenCode plugin called `mem hook opencode` while `hook` only
-accepted claude, codex and devin, so OpenCode never got startup context.
-"""
 import re
 import sys
 import unittest

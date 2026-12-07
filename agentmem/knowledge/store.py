@@ -1,4 +1,3 @@
-"""SQLite authority for project-scoped knowledge, schema version 1."""
 import hashlib
 import json
 import os
@@ -289,7 +288,6 @@ class KnowledgeStore:
         return dict(self.db.execute("SELECT * FROM projects WHERE id=?", (project_id,)).fetchone())
 
     def update_project_privacy(self, project_id, privacy):
-        """Update project privacy when config changes it. Increments project revision."""
         p.uuid_id(project_id)
         p.enum(privacy, ("excluded", "local_only", "model_allowed"))
         with self._tx():
@@ -785,9 +783,6 @@ class KnowledgeStore:
         return BackupResult(backup_id, version, revisions, hashlib.sha256(destination.read_bytes()).hexdigest(),
                             "ok", self.clock())
 
-
-def backup_store(store, destination):
-    return store.backup(destination)
 
 
 def import_capture(store, project_id, capture_identity, capture_fingerprint, sources, *, email_allowlist=None):

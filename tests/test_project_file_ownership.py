@@ -1,4 +1,3 @@
-"""Synthetic repository ownership regressions for attribution."""
 import json
 import subprocess
 import sys

@@ -1,4 +1,3 @@
-"""P3 startup contracts: SessionStart is recorded, the startup package carries live Git and capture health, and it stays bounded."""
 import json
 import subprocess
 import sys
@@ -80,7 +79,6 @@ class StartupPackageTests(StartupBase):
                           now=0, exists=lambda row: False)
         self.man.touch('codex', 'stuck-0004', end=True, now=0)
         self.man.mark('codex', 'stuck-0004', status='error', attempts=99, last_error='TimeoutError: model call timed out')
-        # Post-migration state: an over-cap error row left when the configured cap was lowered.
         self.man.db.execute("INSERT OR REPLACE INTO metadata(key, value) VALUES('error_bounds_migrated', '1')")
         package = hook.startup_package(self.cfg, str(self.repo))
         self.assertIn('1 session not yet captured', package)

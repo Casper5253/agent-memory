@@ -79,7 +79,6 @@ def link_target(inner):
 
 
 def fenced_ranges(text):
-    """Code examples and verbatim history payloads contain no active wikilinks."""
     ranges, start, fence, offset = [], None, '', 0
     for line in text.splitlines(keepends=True):
         match = re.match(r' {0,3}(`{3,}|~{3,})(.*)', line)

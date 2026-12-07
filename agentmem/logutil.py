@@ -1,4 +1,3 @@
-"""Append-only JSONL operational log in _meta/logs. Never contains prompts, transcript text or secrets."""
 import json
 import os
 import time
@@ -17,5 +16,5 @@ def log(cfg, event: str, **fields) -> None:
                 os.replace(path, path.with_suffix(".1.jsonl"))
             with open(path, "a", encoding="utf-8") as fh:
                 fh.write(line)
-    except Exception:  # noqa: BLE001 - logging must never break capture or an agent hook
+    except Exception:
         pass

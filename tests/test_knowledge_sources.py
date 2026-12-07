@@ -1,4 +1,3 @@
-"""Synthetic tests for WP-03 source import and capture bridge."""
 import json
 import os
 import sqlite3
@@ -149,7 +148,6 @@ class BuildReceiptPackets(SourceCase):
 
     def test_packet_cap_marks_truncated(self):
         t = Transcript(agent="codex", session_id="s1", source="src.jsonl")
-        # 10 prompts each near the excerpt limit forces capping.
         for i in range(10):
             t.events.append(Event("user", "text", f"Prompt {i}. " + "word " * 800))
             t.events.append(Event("assistant", "text", f"Answer {i}. " + "word " * 800, final=True))
@@ -408,7 +406,6 @@ class CaptureRegressions(SourceCase):
         self.assertEqual(source["kind"],"legacy_note")
 
     def test_privacy_flip_after_enrollment_blocks_model_calls(self):
-        """After enrollment, flipping project privacy to local_only must block model calls."""
         from agentmem.knowledge import proposals as kprop
         cfg = self.prepare()
         self.assertEqual(self.capture(cfg)[0], "captured")
@@ -420,7 +417,6 @@ class CaptureRegressions(SourceCase):
         self.assertEqual(len(seen), 0, "model should not be called when privacy is local_only")
 
     def test_resume_rejects_tampered_receipt_project(self):
-        """Resume must reject receipt with tampered project field."""
         from agentmem import pipeline
         from agentmem.manifest import Manifest
         cfg = self.prepare()
@@ -445,7 +441,6 @@ class CaptureRegressions(SourceCase):
         self.assertIn("invalid receipt", error_msg)
 
     def test_max_calls_counts_only_model_invocations(self):
-        """max_calls should count only jobs that actually invoked the model, not blocked ones."""
         from agentmem.knowledge import proposals as kprop
         import json
         cfg = self.prepare()

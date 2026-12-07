@@ -1,4 +1,3 @@
-"""Boundary validation and immutable identity rules. No storage or external calls."""
 import hashlib
 import json
 import re

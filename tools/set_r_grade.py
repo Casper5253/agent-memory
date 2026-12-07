@@ -1,8 +1,3 @@
-"""Build blind Set R answer and grading tasks, then tally their grades.
-
-This tool never calls a model. Task payloads are kept separate from the blind map;
-only ``tally`` joins that map to the package key.
-"""
 import argparse
 import json
 import random

@@ -1,4 +1,3 @@
-"""The 12 required acceptance scenarios, plus safeguards. Run: python -I -m unittest discover -s tests -v"""
 import json
 import os
 import subprocess
@@ -12,11 +11,11 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from agentmem import adapters, fsutil, hook, notes, pipeline, worker  # noqa: E402
-from agentmem.manifest import Manifest  # noqa: E402
-from agentmem.redact import contains_secret, redact  # noqa: E402
-from agentmem.search import fallback_search  # noqa: E402
-import fixtures as fx  # noqa: E402
+from agentmem import adapters, fsutil, hook, notes, pipeline, worker
+from agentmem.manifest import Manifest
+from agentmem.redact import contains_secret, redact
+from agentmem.search import fallback_search
+import fixtures as fx
 
 
 class Base(unittest.TestCase):
@@ -54,7 +53,7 @@ class Acceptance(Base):
         src = self.claude_session("s-once", fx.SUBSTANTIAL)
         self.end("claude", "s-once", src)
         self.run_worker()
-        self.end("claude", "s-once", src)  # a duplicate SessionEnd delivery
+        self.end("claude", "s-once", src)
         self.run_worker()
         self.run_worker()
         self.assertEqual(len(self.session_notes()), 1)
@@ -75,11 +74,11 @@ class Acceptance(Base):
         self.end("claude", "s-resume", src)
         self.run_worker()
         first = self.session_notes()
-        fx.write_jsonl(src, fx.claude_lines("s-resume", self.cwd, fx.TRIVIAL, 5), append=True)  # trivial resume
+        fx.write_jsonl(src, fx.claude_lines("s-resume", self.cwd, fx.TRIVIAL, 5), append=True)
         self.end("claude", "s-resume", src)
         self.run_worker()
         self.assertEqual(self.session_notes(), first, "a trivial resume must not create a note")
-        fx.write_jsonl(src, fx.claude_lines("s-resume", self.cwd, fx.SWITCH, 4), append=True)  # substantial resume
+        fx.write_jsonl(src, fx.claude_lines("s-resume", self.cwd, fx.SWITCH, 4), append=True)
         self.end("claude", "s-resume", src)
         self.run_worker()
         self.run_worker()
@@ -121,7 +120,7 @@ class Acceptance(Base):
         env.pop("AGENTMEM_CAPTURE", None)
         procs = [subprocess.Popen([sys.executable, "-I", str(ROOT / "run.py"), "capture", "--budget", "120"], env=env,
                                   stdout=subprocess.DEVNULL, stderr=subprocess.PIPE) for _ in range(4)]
-        for sid in sids[:3]:  # more activity arrives while workers run
+        for sid in sids[:3]:
             worker.enqueue(self.cfg, "claude", sid, event="end", source=str(self.tmp / "claude" / f"{sid}.jsonl"), cwd=self.cwd)
         for p in procs:
             _, err = p.communicate(timeout=180)
@@ -145,7 +144,7 @@ class Acceptance(Base):
         self.assertEqual(row["status"], "error")
         self.assertEqual(row["attempts"], 1)
         self.assertEqual(len(self.session_notes()), 1, "note was written before the crash")
-        self.man.mark("claude", "s-retry", next_try=0)  # skip backoff
+        self.man.mark("claude", "s-retry", next_try=0)
         self.run_worker()
         self.assertEqual(self.man.get("claude", "s-retry")["status"], "captured")
         self.assertEqual(len(self.session_notes()), 1, "retry must reuse the existing note")
@@ -240,7 +239,6 @@ class Acceptance(Base):
         text = self.project_note()
         self.assertEqual(notes.get_block(text, notes.STATE_BEGIN, notes.STATE_END), good_state, "state untouched by failure")
         self.assertIn("Postgres", notes.get_block(text, notes.PENDING_BEGIN, notes.PENDING_END))
-        # The persisted deterministic summary has no evidence anchors for new status claims.
         res = pipeline.consolidate_pending(self.cfg, self.man, fx.fake_summarize, fx.fake_consolidate)
         self.assertEqual(res["consolidated"], 0)
         self.assertEqual(res['still_pending'], 1)
@@ -318,7 +316,7 @@ class Acceptance(Base):
         export = fx.opencode_export("ses_demo1", self.cwd, fx.SUBSTANTIAL)
         fx.write_opencode_activity(self.cfg.opencode_db, "ses_demo1", int((time.time() - 3600) * 1000))
         worker.enqueue(self.cfg, "opencode", "ses_demo1", event="turn", cwd=self.cwd)
-        self.man.touch("opencode", "ses_demo1", now=time.time() - 3600)  # idle past the settle window
+        self.man.touch("opencode", "ses_demo1", now=time.time() - 3600)
         with mock.patch.object(adapters, "export_opencode", return_value=export):
             worker.drain_queue(self.cfg, self.man)
             self.man.touch("opencode", "ses_demo1", now=time.time() - 3600)

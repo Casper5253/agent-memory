@@ -1,4 +1,3 @@
-"""Real Claude/Codex hook contracts, including mutation checks of the harness."""
 import io
 import json
 import math

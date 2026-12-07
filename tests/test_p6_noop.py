@@ -24,7 +24,6 @@ class NoopTests(CaptureBase):
                           lambda *a, **kw: summary.copy(), fx.failing_llm)
         row = self.man.capture('claude', sid, 1)
         link = Path(row['note_path']).with_suffix('').as_posix()
-        # A realistic decision using a real summary claim, but an absent file specific.
         output = dict(sections={**status.empty(), 'working_now': [
             dict(text=DECISION + ' in invented.py', ref=f'[[{link}#e1]]')]}, displaced=[])
         with patch.object(llm, '_run', return_value=output):
@@ -125,8 +124,6 @@ class ReceiptProjectTests(CaptureBase):
         self.crash_after_note(sid)
         path = pipeline._receipt_path(self.cfg, 'claude', sid, 1)
         receipt = json.loads(path.read_text(encoding='utf-8'))
-        # Existing live shape: separate note, matching note/capture identity and hashes,
-        # but the writer copied the prior note's project into redundant metadata.
         receipt['note_project'] = 'Previous Project'
         receipt['receipt_sha'] = pipeline._receipt_hash(receipt)
         path.write_text(json.dumps(receipt), encoding='utf-8')

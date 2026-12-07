@@ -123,7 +123,6 @@ class OverlappingSessionsTests(unittest.TestCase):
             self.assertEqual({i.text for i in state['decisions']}, {'Use Postgres for storage', 'Use SQLite for storage'})
             self.assertEqual(notes.state_order(text), (int(newer.timestamp() * 1_000_000), 1))
             self.assertNotIn('status update pending', text)
-            # Retry is idempotent, and an intermediate source may retire A but not B.
             self.assertTrue(commit('Use SQLite for storage', 'A', start, replace=True)[1])
             self.assertTrue(commit('Use JSON for storage', 'C', start + timedelta(seconds=30), replace=True)[1])
             text = path.read_text(encoding='utf-8')

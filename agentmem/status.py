@@ -1,4 +1,3 @@
-"""Structured project status, model boundary validation, and deterministic retention."""
 from dataclasses import dataclass, field
 import copy
 import re
@@ -86,7 +85,6 @@ AGENT_PROCESS = tuple(re.compile(pattern, re.I) for pattern in (
 
 
 def agent_process(text):
-    """Clear agent-process wording (idle, awaiting, routing, runs, commands run). Project facts pass."""
     return any(pattern.search(text) for pattern in AGENT_PROCESS)
 
 
@@ -230,7 +228,6 @@ MOVABLE_SECTIONS = frozenset(('next', 'active', 'questions'))
 
 
 def _keep_destination(original, requested, *, newer):
-    """Where a kept item lands. Only next, active and questions may move, and only among themselves."""
     if not newer and original in MOVABLE_SECTIONS and requested in MOVABLE_SECTIONS:
         return requested
     return original
@@ -313,7 +310,6 @@ def reconcile(old, update, allowed, *, source_orders=None, new_order=(0, 0)):
 
 
 def include_summary_decisions(old, update, summary, allowed):
-    """Complete a valid proposal with cited decisions the model omitted."""
     if (not isinstance(update, dict) or not isinstance(update.get('sections'), dict)
             or set(update['sections']) != set(SECTIONS)
             or any(not isinstance(items, list) for items in update['sections'].values())):
@@ -341,7 +337,6 @@ def include_summary_decisions(old, update, summary, allowed):
 
 
 def include_summary_items(old, update, summary, allowed, link):
-    """Complete a valid proposal with cited decisions, next steps and questions the model omitted."""
     update, events = include_summary_decisions(old, update, summary, allowed)
     if (not isinstance(update, dict) or not isinstance(update.get('sections'), dict)
             or set(update['sections']) != set(SECTIONS)
@@ -379,7 +374,6 @@ def include_summary_items(old, update, summary, allowed, link):
 
 
 def proposed_update(result, old):
-    """Revalidate typed model results against the current page and source orders."""
     if result.proposal is not None:
         return result.proposal
     originals = {item.id: item for items in old.values() for item in items}

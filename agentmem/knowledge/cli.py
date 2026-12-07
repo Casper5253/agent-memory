@@ -1,4 +1,3 @@
-"""Read-only knowledge command adapters."""
 import sqlite3
 from pathlib import Path
 

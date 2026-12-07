@@ -1,12 +1,3 @@
-"""Majority-vote multi-term search.
-
-Tests that multi-term queries use per-term QMD searches with strict-majority
-filtering, single-term queries are unchanged, the fallback follows the same
-rule, and the term cap holds.
-
-Uses a real isolated QMD index under .audit/tmp (same isolation pattern as
-tools/evaluate_knowledge.py).
-"""
 import json
 import os
 import shutil
@@ -143,7 +134,6 @@ class MajorityMergeTest(unittest.TestCase):
 
 
 class QMDMajorityTest(unittest.TestCase):
-    """Integration tests using a real isolated QMD index."""
 
     @classmethod
     def setUpClass(cls):
@@ -296,10 +286,6 @@ class FallbackMajorityTest(unittest.TestCase):
 
 
 class SupersetGuaranteeTest(unittest.TestCase):
-    """The all-terms QMD query must run first; its hits stay first in QMD order.
-    A multi-term search may never return fewer of those hits than the old code.
-    Corpus: each term alone matches more than n notes.
-    """
 
     @classmethod
     def setUpClass(cls):
@@ -404,7 +390,6 @@ class SupersetGuaranteeTest(unittest.TestCase):
 
 
 class PerTermCandidateLimitTest(unittest.TestCase):
-    """Per-term QMD search must use limit max(25*n, 200), not n."""
 
     def setUp(self):
         self._tmp = fx.tmpdir()
@@ -454,7 +439,6 @@ class PerTermCandidateLimitTest(unittest.TestCase):
 
 
 class QMDPerTermFailureFallbackTest(unittest.TestCase):
-    """A QMD failure on any per-term search falls back to fallback_search with its reason."""
 
     def setUp(self):
         self._tmp = fx.tmpdir()

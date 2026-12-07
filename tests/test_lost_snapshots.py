@@ -1,4 +1,3 @@
-"""The end hook keeps a copy of the transcript so a later cleanup cannot lose the session."""
 import os
 import stat
 import sys
@@ -10,11 +9,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from agentmem import worker  # noqa: E402
-from agentmem.config import Config  # noqa: E402
-from agentmem.manifest import Manifest  # noqa: E402
-from agentmem.pipeline import transcript_located  # noqa: E402
-import fixtures as fx  # noqa: E402
+from agentmem import worker
+from agentmem.config import Config
+from agentmem.manifest import Manifest
+from agentmem.pipeline import transcript_located
+import fixtures as fx
 
 
 class LostSnapshots(unittest.TestCase):

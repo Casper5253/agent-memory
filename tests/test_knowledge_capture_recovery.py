@@ -1,4 +1,3 @@
-"""Synthetic crash recovery and direction A contract tests."""
 import json
 import io
 import sys
@@ -404,7 +403,6 @@ class DirectionATests(CaptureBase):
                 if block.get('name') == 'Edit':
                     block['input']['file_path'] = str(self.other / Path(block['input']['file_path']).name)
         write_jsonl(path, records)
-        # One edit in the cwd project makes it a related project, while the other wins.
         records[-2]['message']['content'].append({'type': 'tool_use', 'name': 'Edit', 'input': {'file_path': self.cwd + '/one.py'}})
         write_jsonl(path, records)
         self.finish(sid)

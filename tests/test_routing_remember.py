@@ -1,4 +1,3 @@
-"""Automatic project routing (file location / first prompt) and the /remember + /obsidian paths."""
 import json
 import os
 import sys
@@ -9,10 +8,10 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from agentmem import notes, projects, remember, worker  # noqa: E402
-from agentmem.manifest import Manifest  # noqa: E402
-import fixtures as fx  # noqa: E402
-from test_acceptance import Base  # noqa: E402
+from agentmem import notes, projects, remember, worker
+from agentmem.manifest import Manifest
+import fixtures as fx
+from test_acceptance import Base
 
 HOME = str(Path.home())
 
@@ -52,7 +51,7 @@ class Routing(Base):
         sid = "s-route"
         path = self.tmp / "claude" / f"{sid}.jsonl"
         lines = fx.claude_lines(sid, HOME, fx.SUBSTANTIAL)
-        for l in lines:  # edits happen in the Demo App repo while the agent sat in the home folder
+        for l in lines:
             for b in (l.get("message") or {}).get("content") or []:
                 if isinstance(b, dict) and b.get("name") == "Edit":
                     b["input"]["file_path"] = b["input"]["file_path"].replace(HOME, self.cwd)

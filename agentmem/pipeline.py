@@ -1,12 +1,3 @@
-"""Capture pipeline: settled session -> digest -> gate -> summary -> immutable note -> reconciled project note.
-
-Order of effects is chosen so any crash is safe to retry:
-  1. a versioned receipt freezes the source range, summary, identity and note hash
-  2. note is created once and its persisted bytes are checked against the receipt
-  3. project note is reconciled under the project lock
-  4. manifest records the capture (one transaction) -> cursor advances
-A retry after a crash between 1 and 3 finds the note, re-reconciles (idempotent by session link), records.
-"""
 import hashlib
 import json
 import os
@@ -27,11 +18,11 @@ from .redact import redact, redact_session_note
 
 
 class NoProgress(llm.LLMError):
-    """The model answered, but nothing new was accepted. Retrying the same input cannot change that."""
+    pass
 
 
 class OpenCodeSourceChanging(Exception):
-    """The live OpenCode source moved before capture evidence was committed."""
+    pass
 
 
 
@@ -45,7 +36,6 @@ def _parse_time(value: str) -> datetime:
 
 
 def _source_for(cfg: Config, row) -> str:
-    """The live transcript if it is there, else the end-hook copy, else the agent finder."""
     recorded = row["source"] or ""
     if recorded and Path(recorded).exists():
         return recorded
@@ -62,8 +52,6 @@ def _source_for(cfg: Config, row) -> str:
 
 
 def open_manifest(cfg: Config) -> Manifest:
-    """Manifest carrying the configured retry policy: bounds for the first-run error migration
-    and the transcript locator that verifies missing-source errors against real state."""
     return Manifest(cfg.manifest_path, migrate=RetryPolicy(
         max_attempts=cfg.max_attempts,
         max_age_s=cfg.error_max_age_days * 86400,
@@ -72,7 +60,6 @@ def open_manifest(cfg: Config) -> Manifest:
 
 
 def _opencode_session_exists(session_id: str, db_path: "Path | None" = None) -> "bool | None":
-    """Whether the OpenCode store still holds the session; None when the store is unreachable."""
     import sqlite3
     path = Path(db_path) if db_path else Path.home() / ".local" / "share" / "opencode" / "opencode.db"
     if not path.exists():
@@ -92,7 +79,6 @@ def _epoch_seconds(value) -> float:
 
 
 def opencode_message_activity(cfg: Config, session_id: str) -> "float | None":
-    """Latest OpenCode message or part write time, or None when the store cannot prove one."""
     import sqlite3
     path = Path(cfg.opencode_db)
     if not path.exists():
@@ -130,9 +116,6 @@ def _opencode_retry_at(cfg: Config, session_id: str, settle_s: float, now: float
 
 
 def transcript_located(cfg: Config, row) -> "bool | None":
-    """Whether the transcript still exists anywhere the adapters look: the recorded path, the
-    agent roots (Claude projects, Codex sessions and archived_sessions, Devin transcripts) or
-    the OpenCode store. False means absent everywhere; None means the check could not tell."""
     agent, sid = row["agent"], row["session_id"]
     source = row["source"] or ""
     try:
@@ -225,7 +208,6 @@ def _receipt_hash(receipt):
 
 
 def _note_project(receipt):
-    # A separate note belongs to this capture, even when an older writer copied the prior project's label.
     if int(receipt.get('note_part', receipt['part'])) == int(receipt['part']):
         return receipt['project']
     return receipt.get('note_project', receipt['project'])
@@ -288,7 +270,6 @@ def _link(cfg: Config, path: Path) -> str:
 
 
 def finalize(cfg: Config, man: Manifest, row, summarizer=None, consolidator=None) -> str:
-    """Recover the frozen receipt, or prepare one before publishing immutable evidence."""
     agent, sid, part = row["agent"], row["session_id"], row["parts"] + 1
     key = _identity_key(agent, sid, part)
     with file_lock(cfg.locks_dir / f"capture-{key}.lock", timeout=cfg.lock_timeout_s):
@@ -308,7 +289,6 @@ def _finalize_locked(cfg, man, row, summarizer, consolidator):
                  last_error=None, deferred_start=None)
         log(cfg, "capture-skipped", agent=agent, session=sid, reason="internal memory curation")
         return "skipped-internal"
-    # Content judged trivial earlier is re-judged together with what followed it.
     range_start = row["deferred_start"] if row["deferred_start"] is not None else row["captured_until"]
     receipt = _load_receipt(cfg, agent, sid, part, range_start)
     if receipt is None:
@@ -399,7 +379,6 @@ def _finalize_locked(cfg, man, row, summarizer, consolidator):
             previous_fields = notes.session_metadata(previous_text) if previous_text else {}
             is_continuation = previous_fields.get("logical_session") == "true"
             if is_continuation:
-                # Reserve even legacy continuation ids whose evidence headings were never rendered.
                 prior_summaries = [json.loads(row['summary_json'] or '{}') for row in man.db.execute(
                     'SELECT summary_json FROM captures WHERE agent=? AND session_id=? AND note_path=?',
                     (agent, sid, previous['note_path']))]
@@ -495,7 +474,7 @@ def _finalize_locked(cfg, man, row, summarizer, consolidator):
             outcome = ksources.maybe_import_after_capture(cfg, receipt)
             if outcome.status == "error":
                 log(cfg, "knowledge-import-error", agent=agent, session=sid, part=part, reason=outcome.reason)
-        except Exception as e:  # noqa: BLE001 - knowledge must never break capture
+        except Exception as e:
             log(cfg, "knowledge-import-error", agent=agent, session=sid, part=part, project=project,
                 error=f"{type(e).__name__}: {e}")
     log(cfg, "captured", agent=agent, session=sid, part=part, project=project, note=link, summarizer=kind,
@@ -518,10 +497,8 @@ def _redact_values(value, email_allowlist=None):
 
 
 def _discovery_candidates(cfg: Config, man: Manifest, now, settle_s, discovery_since) -> list:
-    """Aged transcripts not yet registered, oldest first. Each item: (modified, agent, path, known_id, row)."""
+    # Devin hook import is unreliable in this build, so discovery cannot wait for hooks.
     roots = [("claude", Path(cfg.claude_transcripts_root)), ("codex", Path(cfg.codex_transcripts_root))]
-    # This Devin build loads no hook importer reliably (none since 18 Nov), so its
-    # transcripts are discovered here instead of waiting for a hook.
     devin_root = cfg.devin_transcripts_root
     if devin_root is None and adapters.devin_data_dir() is not None:
         devin_root = adapters.devin_data_dir() / "transcripts"
@@ -564,8 +541,6 @@ def _discovery_candidates(cfg: Config, man: Manifest, now, settle_s, discovery_s
 
 
 def discovery_backlog(cfg: Config, man: Manifest, now=None) -> dict:
-    """Captures still waiting, labelled by kind: transcripts queued behind the per-drain
-    discovery limit, manifest sessions already pending, and live errors awaiting retry."""
     now = time.time() if now is None else now
     candidates = _discovery_candidates(cfg, man, now, cfg.settle_minutes * 60, man.discovery_since(now))
     counts = {"unregistered": 0, "pending": 0, "retrying": 0}
@@ -577,12 +552,6 @@ def discovery_backlog(cfg: Config, man: Manifest, now=None) -> dict:
 
 
 def _discover_orphan_transcripts(cfg: Config, man: Manifest, now=None) -> int:
-    """Register aged Claude and Codex JSONL transcripts before the ordinary settle-window drain.
-
-    It uses the configured roots and file modification time for the existing settle rule, then lets
-    normal parsing, gating, privacy, and retry handling decide whether to capture. OpenCode exports
-    require a known session id, so they remain hook-bound.
-    """
     now = time.time() if now is None else now
     settle_s = cfg.settle_minutes * 60
     discovery_since = man.discovery_since(now)
@@ -613,7 +582,6 @@ def _discover_orphan_transcripts(cfg: Config, man: Manifest, now=None) -> int:
 
 
 def _summarizer_cwd(cwd: str) -> bool:
-    """Match the neutral cwd used by llm._run without excluding other temp paths."""
     try:
         relative = Path(cwd).resolve().relative_to(Path(tempfile.gettempdir()).resolve())
     except (OSError, ValueError):
@@ -648,7 +616,6 @@ def consolidate_into_project(cfg: Config, project: str, summary: dict, link: str
                              summary_kind: str, consolidator=None, order_override=None, order_part: int = 1,
                              capture_id=None, retry: bool = False, held: list = None, evidence_available=True,
                              complete_summary: bool = False, failure: list = None) -> tuple:
-    """Reconcile one session into its project note. Returns (cost, consolidated?)."""
     from . import status
     if consolidator is None:
         consolidator = lambda state, current_summary, link, date, timeout: llm.consolidate(
@@ -797,7 +764,6 @@ def _receipt_section_present(text, receipt, part):
 
 def consolidate_pending(cfg: Config, man: Manifest, summarizer=None, consolidator=None, limit: int = 20,
                         exclude: set = None) -> dict:
-    """Retry reconciliation for captures that fell back (LLM down, or deterministic summary)."""
     if summarizer is None:
         summarizer = lambda digest, timeout: llm.summarize(
             digest, timeout=timeout, email_allowlist=cfg.privacy_email_allowlist)
@@ -829,7 +795,6 @@ def consolidate_pending(cfg: Config, man: Manifest, summarizer=None, consolidato
             log(cfg, "pending-retry-failed", session=row["session_id"], error=str(error))
             failed += 1
             continue
-        # Reconciliation uses the summary that produced the immutable note.
         if kind == "deterministic" and cfg.summarizer != "none":
             kind = "persisted"
         link = Path(row["note_path"]).with_suffix("").as_posix()
@@ -850,7 +815,6 @@ def consolidate_pending(cfg: Config, man: Manifest, summarizer=None, consolidato
             if held:
                 man.hold_retry(row["agent"], row["session_id"], row["part"], "no new item accepted")
                 log(cfg, "pending-retry-held", session=row["session_id"], part=row["part"], reason="no new item accepted")
-            # An uncited summary fails the same way on every retry, so hold it instead of letting it fill the batch.
             elif (kind != "deterministic" and ksources._privacy_for(cfg, row["project"]) != "local_only"
                     and not status.evidence_refs(summary, link)):
                 man.hold_retry(row["agent"], row["session_id"], row["part"], "uncited summary")
@@ -877,7 +841,6 @@ def _project_status_keys(cfg, project):
 
 
 def _held_cause(cfg, row, summary, link):
-    """Why a held summary cannot become a cited status item, or promotable when it can."""
     decisions = summary.get("decisions") or []
     facts = summary.get("facts") or []
     next_steps = summary.get("next_steps") or []
@@ -979,7 +942,6 @@ def _close_held(cfg, man, row, reason):
 
 def triage_held(cfg: Config, man: Manifest, consolidator=None, limit: int = 20,
                 max_attempts: int = 3, now=None) -> dict:
-    """Give every held capture one deterministic outcome, with bounded retries for a real omission."""
     now = time.time() if now is None else float(now)
     counts = {"promoted": 0, "closed": 0, "retrying": 0, "review": 0, "by_reason": {}}
     for row in man.held(now)[:limit]:
@@ -1044,7 +1006,7 @@ def triage_held(cfg: Config, man: Manifest, consolidator=None, limit: int = 20,
                 capture_id=capture_id, retry=True, held=held, complete_summary=True, failure=failure,
                 evidence_available=int(fields.get("part", row["part"])) == row["part"] or "_evidence_offset" in summary,
             )
-        except Exception as error:  # noqa: BLE001 - a held row must never crash the worker
+        except Exception as error:
             log(cfg, "held-triage-error", session=row["session_id"], part=row["part"], error=str(error))
             cost, ok = 0.0, False
             failure.append("transient")
@@ -1112,7 +1074,7 @@ def process_ready(cfg: Config, man: Manifest, budget_s: float = 900, summarizer=
             break
         try:
             with file_lock(cfg.locks_dir / f"session-{row['agent']}-{notes.slug(row['session_id'], 12)}.lock", timeout=5):
-                fresh = man.get(row["agent"], row["session_id"])  # re-read under the lock
+                fresh = man.get(row["agent"], row["session_id"])
                 retry_at = reason = None
                 if fresh["agent"] == "opencode":
                     retry_at, reason = _opencode_retry_at(cfg, fresh["session_id"], settle_s, time.time())
@@ -1134,7 +1096,7 @@ def process_ready(cfg: Config, man: Manifest, budget_s: float = 900, summarizer=
             man.mark(row["agent"], row["session_id"], next_try=retry_at)
             log(cfg, "capture-deferred", agent=row["agent"], session=row["session_id"], reason=reason)
             outcome = "deferred-source-change"
-        except Exception as e:  # noqa: BLE001 - any failure is recorded and retried with backoff
+        except Exception as e:
             man.fail(row["agent"], row["session_id"], f"{type(e).__name__}: {e}",
                      max_attempts=cfg.max_attempts, max_age_s=cfg.error_max_age_days * 86400,
                      grace_s=cfg.error_grace_hours * 3600,

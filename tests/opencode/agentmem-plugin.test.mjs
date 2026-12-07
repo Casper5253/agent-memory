@@ -1,4 +1,3 @@
-// Run: node --test tests/opencode/agentmem-plugin.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createPlugin, parseHookOutput } from "../../integrations/opencode/agentmem.js";

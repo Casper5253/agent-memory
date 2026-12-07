@@ -1,4 +1,3 @@
-"""Regression cases for content, provenance, uncertainty and capture identity."""
 import json
 import copy
 import sqlite3

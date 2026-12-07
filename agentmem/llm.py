@@ -1,12 +1,3 @@
-"""Lightweight model calls (Claude Haiku via the `claude` CLI), isolated from the user's environment.
-
-Isolation is structural, not a convention:
-  --setting-sources ""        no user/project settings, so none of our capture hooks load
-  --no-session-persistence    no transcript is written, so there is nothing to capture
-  --tools ""                  the model cannot touch the filesystem
-  AGENTMEM_CAPTURE=1          any hook that does run exits immediately
-Callers must handle LLMError: the pipeline falls back to deterministic output, never a partial write.
-"""
 import copy
 import json
 import os
@@ -151,9 +142,6 @@ def _text_key(value):
 
 
 def _cover(section, text, citations, digest_text):
-    """The grounded citation of this section that supports text, or None.
-
-    A claim may cover several sentences, so either text contains the claim or the claim contains text."""
     key = _text_key(text)
     if not key:
         return None

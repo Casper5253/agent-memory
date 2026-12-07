@@ -1,4 +1,3 @@
-"""Session id restore: evidence sources, ambiguity, byte-exact apply, hash refusal, backups. Synthetic only."""
 import json
 import os
 import sqlite3

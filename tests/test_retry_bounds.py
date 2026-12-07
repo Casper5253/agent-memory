@@ -9,16 +9,16 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from agentmem.manifest import Manifest, RetryPolicy, error_cause  # noqa: E402
-from agentmem.pipeline import discovery_backlog, transcript_located, _opencode_session_exists  # noqa: E402
-from fixtures import make_vault  # noqa: E402
+from agentmem.manifest import Manifest, RetryPolicy, error_cause
+from agentmem.pipeline import discovery_backlog, transcript_located, _opencode_session_exists
+from fixtures import make_vault
 
 PERMANENT = "FileNotFoundError: no transcript for codex:s1"
 TRANSIENT = "TimeoutError: model call timed out"
 MUTATED = "ValueError: source_change: earlier OpenCode messages mutated"
 COMPACTED = "ValueError: source truncated or invalid step range"
-OLD = time.time() - 4 * 86400  # past the 48h missing-transcript grace period
-ABSENT = lambda row: False     # locator verdict: absent from every place the adapters look
+OLD = time.time() - 4 * 86400
+ABSENT = lambda row: False
 
 
 class RetryBoundsTests(unittest.TestCase):
@@ -61,21 +61,18 @@ class RetryBoundsTests(unittest.TestCase):
         self.assertNotIn("s1", self._ids(self.man.ready(0)))
 
     def test_missing_transcript_stays_transient_while_source_exists(self):
-        """A 'no transcript' error is not a cause: the transcript exists, so keep retrying."""
         self._pending("t1", last_activity=OLD)
         self.man.fail("codex", "t1", PERMANENT, exists=lambda row: True)
         self.man.fail("codex", "t1", PERMANENT, exists=lambda row: True)
         self.assertEqual("error", self.man.get("codex", "t1")["status"])
 
     def test_missing_transcript_young_session_keeps_retrying(self):
-        """Absent everywhere but the session is inside the grace period: it may be written late."""
-        self._pending("t2")  # last_activity = now
+        self._pending("t2")
         self.man.fail("codex", "t2", PERMANENT, exists=ABSENT)
         self.man.fail("codex", "t2", PERMANENT, exists=ABSENT)
         self.assertEqual("error", self.man.get("codex", "t2")["status"])
 
     def test_missing_transcript_unverified_keeps_retrying(self):
-        """No locator (or a locator that cannot tell) means the absence is unconfirmed: transient."""
         self._pending("t3", last_activity=OLD)
         self.man.fail("codex", "t3", PERMANENT)
         self.man.fail("codex", "t3", PERMANENT, exists=lambda row: None)
@@ -154,7 +151,6 @@ class RetryBoundsTests(unittest.TestCase):
         self.assertEqual("error", self.man.get("codex", "s8")["status"])
 
     def test_reclassify_keeps_unverified_missing_rows(self):
-        """Migration cannot terminalize a missing-transcript row without confirming the absence."""
         self._pending("s7", attempts=2, last_activity=OLD)
         self.man.mark("codex", "s7", status="error", last_error=PERMANENT)
         n = self.man.reclassify_errors()
@@ -162,7 +158,6 @@ class RetryBoundsTests(unittest.TestCase):
         self.assertEqual("error", self.man.get("codex", "s7")["status"])
 
     def test_bare_revive_leaves_terminal_rows(self):
-        """`mem retry` keeps its old meaning: live errors only. Terminal rows need --session/--include-lost."""
         self._pending("r1", last_activity=OLD)
         self.man.fail("codex", "r1", PERMANENT, exists=ABSENT)
         self.man.fail("codex", "r1", PERMANENT, exists=ABSENT)
@@ -175,7 +170,6 @@ class RetryBoundsTests(unittest.TestCase):
         self.assertEqual("pending", self.man.get("codex", "r1")["status"])
 
     def test_revive_resets_capture_cursor(self):
-        """A revived row restarts from the source start, not the cursor that failed."""
         self._pending("r3", last_activity=OLD)
         self.man.mark("codex", "r3", captured_until=1234, deferred_start=99)
         self.man.fail("codex", "r3", MUTATED)
@@ -187,16 +181,15 @@ class RetryBoundsTests(unittest.TestCase):
         self.assertIsNone(row["deferred_start"])
 
     def test_migration_uses_given_policy(self):
-        """Configured bounds, not the hard-coded defaults, decide migration."""
         path = Path(self.tmp.name) / "custom.sqlite"
-        m1 = Manifest(path)  # bare open: no migration
+        m1 = Manifest(path)
         m1.touch("codex", "m1", now=0)
         m1.mark("codex", "m1", status="error", attempts=20, last_error=TRANSIENT)
         m1.close()
         m2 = Manifest(path, migrate=RetryPolicy(max_attempts=30, locate=ABSENT))
-        self.assertEqual("error", m2.get("codex", "m1")["status"])  # 20 < configured 30
+        self.assertEqual("error", m2.get("codex", "m1")["status"])
         m2.close()
-        m3 = Manifest(path)  # marker now set; no second migration
+        m3 = Manifest(path)
         self.assertEqual("error", m3.get("codex", "m1")["status"])
         m3.close()
 
@@ -213,9 +206,8 @@ class RetryBoundsTests(unittest.TestCase):
         self.assertEqual("pending", self.man.get("codex", "s9")["status"])
 
     def test_discovery_backlog_counts_everything_waiting(self):
-        """`mem stats` sees unregistered transcripts plus manifest rows, labelled by kind."""
         t0 = 1_000_000.0
-        self.man.discovery_since(t0)  # persist the epoch before the transcript's mtime
+        self.man.discovery_since(t0)
         hit = self.cfg.claude_transcripts_root / "proj-x" / "99999999-0000-0000-0000-000000000001.jsonl"
         hit.parent.mkdir(parents=True)
         hit.write_text("{}\n", encoding="utf-8")

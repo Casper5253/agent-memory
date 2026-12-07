@@ -1,8 +1,3 @@
-"""Retrieval over the vault via QMD (BM25 + optional vectors), labelled by knowledge layer.
-
-Every hit says whether it is CURRENT project state, a HISTORICAL session record, a REFERENCE note or
-ARCHIVED, and carries its on-disk path so the caller can verify it.
-"""
 import json
 import math
 import os
@@ -79,7 +74,6 @@ def _last_citation(text):
 
 
 def _parse_history(text):
-    """Return (entry, first line, last line) for every dated History block, 1-based."""
     lines = text.splitlines()
     blocks = []
     index = 0
@@ -241,7 +235,7 @@ def _history_render(path, terms, qmd_line):
 
 
 def qmd_cmd() -> "list | None":
-    """[node, .../@tobilu/qmd/bin/qmd]: avoids the .cmd shim so arguments never pass through a shell."""
+    # Avoid the Windows .cmd shim so arguments never pass through a shell.
     shim = shutil.which("qmd")
     node = shutil.which("node")
     if not shim:
@@ -315,7 +309,6 @@ def _to_disk(cfg: Config, file_field: str) -> str:
 
 
 def _shows_line(line_text, excerpt):
-    """True when the excerpt shows the whole hit line, or ends partway through it (QMD cuts snippets)."""
     if not line_text:
         return False
     if line_text in excerpt:
@@ -340,7 +333,6 @@ def _located_label(path, label, snippet, line=None):
             if line <= len(lines) and _shows_line(" ".join(lines[line - 1].split()), excerpt):
                 position = len(" ".join("\n".join(lines[:line - 1]).split())) + 1
         if position < 0:
-            # No usable line number (or a stale one): locate the excerpt in the full text, once.
             position = normalized.find(excerpt) if excerpt and normalized.count(excerpt) == 1 else -1
             span_length = len(excerpt)
         if position < 0:
@@ -423,14 +415,14 @@ def search(cfg: Config, terms: str, n: int = 8, layers=None, semantic: bool = Fa
     if len(words) <= 1:
         try:
             items = _qmd_search(cfg, terms, n, collections, semantic)
-        except Exception as e:  # noqa: BLE001 - QMD down: degrade to a bounded scan, say so
+        except Exception as e:
             return fallback_search(cfg, terms, n, layers, reason=str(e))
         return _rank_hits([_build_hit(cfg, it, terms) for it in items], layers)
     try:
         superset_items = _qmd_search(cfg, terms, n, collections, semantic)
     except FileNotFoundError:
         return fallback_search(cfg, terms, n, layers, reason="qmd not installed")
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         return fallback_search(cfg, terms, n, layers, reason=str(e))
     superset_paths = set()
     for it in superset_items:
@@ -443,7 +435,7 @@ def search(cfg: Config, terms: str, n: int = 8, layers=None, semantic: bool = Fa
             items = _qmd_search(cfg, word, per_term_limit, collections, semantic)
         except FileNotFoundError:
             return fallback_search(cfg, terms, n, layers, reason="qmd not installed")
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             return fallback_search(cfg, terms, n, layers, reason=str(e))
         for it in items:
             it["_disk_path"] = _to_disk(cfg, it.get("file") or it.get("path") or "")

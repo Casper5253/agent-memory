@@ -1,5 +1,3 @@
-"""One support check for model statements: the statement must not add specifics its evidence lacks,
-and it must share content words with the quote it cites. Paraphrase is allowed; invented specifics are not."""
 import re
 
 
@@ -52,8 +50,6 @@ def _content(text):
 
 
 def grounded(statement, quote, evidence):
-    """True when every specific in `statement` appears in `evidence`, and `statement` shares enough
-    content words with `quote`: 2, or 1 when the statement has three or fewer content words."""
     evidence = _normal(evidence)
     if not all(_present(specific, evidence) for specific in _specifics(statement)):
         return False

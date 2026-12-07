@@ -1,9 +1,3 @@
-"""Conservative synthetic retrieval grading from persisted, scoped evidence.
-
-This grades literal supported retrieval, not general paraphrase entailment or
-downstream answer quality. Missing structured fields fail visibly. Operational
-fault cases remain unmeasured here; prose cannot prove a mutation was executed.
-"""
 import json
 import math
 import re
@@ -44,7 +38,6 @@ def applicable_gate_rows(rows, queries, arm):
 
 
 def formulate_query(question):
-    """Frozen v1 rule for every arm: lowercase, fixed stopwords, first four words."""
     words = re.findall(r"\b\w+(?:[-']\w+)*\b", question.lower())
     return " ".join([word for word in words if word not in QUERY_STOPWORDS][:4])
 
@@ -221,11 +214,6 @@ def grade_query(query, gold, context, *, corpus, vault):
 
 
 def _grade_query(query, gold, context, *, corpus, vault, proven_citations=None):
-    """Score visible prose against authored facts and trusted note identities.
-
-    A claim can be supported by any of its independently registered source spans.
-    No source or claim identifier in the prose itself earns retrieval credit.
-    """
     failures = []
     outcome = {"query_id": query["query_id"], "pass": False, "failures": failures,
                "snippet_count": 0, "packed_bytes": 0, "unmeasured": []}
@@ -513,7 +501,6 @@ def _structured_citations(query, context, corpus, vault):
 
 
 def _proven_warnings(store, query):
-    """Recompute temporal warnings from the query project's claims; a package cannot assert its own."""
     proven = set()
     if not query.get("as_of"):
         return proven
@@ -555,7 +542,6 @@ def _grade_structured(query, gold, context, *, corpus, vault):
 
 
 def lifecycle_check(vault, corpus):
-    """Require exactly the eligible capture identities and their own valid notes."""
     vault = Path(vault).resolve()
     errors = []
     result = {"passed": False, "notes_written": 0, "captures_recorded": 0, "missing_note_files": 0,

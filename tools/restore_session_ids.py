@@ -1,21 +1,3 @@
-"""Restore masked session ids in vault session notes, from evidence only.
-
-Usage:
-    python -I tools/restore_session_ids.py plan --vault V --out O
-    python -I tools/restore_session_ids.py apply --vault V --plan O/plan.json
-
-plan writes O/plan.json: one entry per masked note that has a single agreeing answer, and a list
-of the notes left masked with the reason. apply edits only the session_id frontmatter line of each
-planned note, after checking the note still has the hash it had at plan time, and keeps a backup
-copy of each touched note outside the vault before it writes.
-
-Evidence, in order of use. A source gives a unique id, an ambiguous set, or nothing.
-    capture-state    the agentmem manifest row for the note path, same agent and part
-    transcript-path  a full session id in a "- Transcript:" path in the note body
-    transcript-file  a transcript on disk whose id ends with the note filename's 8-char suffix,
-                     dated within one day of the note's date (Claude and Codex files, OpenCode session list)
-Any ambiguous source, or sources that disagree, leave the note masked and listed.
-"""
 import argparse
 import hashlib
 import json
@@ -40,7 +22,7 @@ DATE_WINDOW = timedelta(days=1)
 
 
 class SetupError(Exception):
-    """A precondition for a restore run is not met."""
+    pass
 
 
 def sha256_bytes(data):
@@ -48,7 +30,6 @@ def sha256_bytes(data):
 
 
 def frontmatter_lines(data):
-    """Lines of the frontmatter block as (index, bytes), or None when the note has no frontmatter."""
     lines = data.splitlines(keepends=True)
     if not lines or lines[0].rstrip(b"\r\n") != b"---":
         return None
@@ -94,7 +75,6 @@ def transcript_path_candidates(body):
 
 
 def transcript_file_candidates(agent, suffix, note_date, roots, opencode_sessions):
-    """(id, source) pairs for transcripts on disk, or OpenCode sessions, whose id ends with the suffix and matches the date."""
     matches = {}
     if agent == "claude" and roots.get("claude") and roots["claude"].is_dir():
         for path in roots["claude"].glob("*/*.jsonl"):
@@ -127,7 +107,6 @@ def opencode_session_list():
 
 
 def resolve(rel, data, manifest, roots, opencode_sessions):
-    """Return ("restore", id, sources, detail) or ("masked", reason, candidates)."""
     agent = frontmatter_value(data, "agent")
     part = int(frontmatter_value(data, "part") or 1)
     note_date_text = frontmatter_value(data, "date")
@@ -161,7 +140,6 @@ def resolve(rel, data, manifest, roots, opencode_sessions):
 
 
 def replace_session_line(data, session_id):
-    """Replace the single masked session_id line, keeping its line ending and every other byte."""
     lines = data.splitlines(keepends=True)
     fm = frontmatter_lines(data) or []
     hits = [(number, line) for number, line in fm if MASKED_LINE.match(line)]

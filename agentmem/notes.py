@@ -1,4 +1,3 @@
-"""Session notes (immutable) and project notes (managed regions only)."""
 import hashlib
 import json
 import re
@@ -199,7 +198,6 @@ def continuation_project(text, capture_part):
     return None
 
 
-# ---------------------------------------------------------------------------------- project notes
 def new_project_note(project: str, today: str) -> str:
     return "\n".join([
         "---", "type: project", "status: active", f"created: {today}", f"updated: {today}",
@@ -214,7 +212,6 @@ def new_project_note(project: str, today: str) -> str:
 
 
 def ensure_blocks(text: str) -> str:
-    """Add any missing managed blocks to an existing (human-written) project note, at the end."""
     add = []
     if STATE_BEGIN not in text:
         add += ["", "## Current state (maintained by agentmem)", "", STATE_BEGIN, EMPTY_STATE, STATE_END]
@@ -233,13 +230,12 @@ def get_block(text: str, begin: str, end: str) -> str:
 
 
 def set_block(text: str, begin: str, end: str, content: str) -> str:
-    get_block(text, begin, end)  # validates
+    get_block(text, begin, end)
     i, j = text.find(begin), text.find(end)
     return text[: i + len(begin)] + "\n" + content.strip("\n") + ("\n" if content.strip() else "") + text[j:]
 
 
 def touch_updated(text: str, today: str) -> str:
-    """Stamp `updated` with today, but never move an existing ISO date backwards."""
     if not text.startswith("---"):
         return text
     current = re.search(r"(?m)^updated: (\d{4}-\d{2}-\d{2})\s*$", text)
@@ -253,7 +249,6 @@ def project_history_path(path: Path) -> Path:
 
 
 def pending_overflow(history: str) -> dict:
-    """Fold the keyed history events into the active overflow queue."""
     active = {}
     for event in PENDING_EVENT.finditer(history):
         action, key = event.groups()
@@ -269,7 +264,6 @@ def pending_overflow(history: str) -> dict:
 
 
 def pending_lines(path: Path, text=None, history=None) -> list:
-    """Read pending work independently of the bounded page projection."""
     if text is None:
         text = path.read_text(encoding='utf-8')
     if history is None:
@@ -281,7 +275,6 @@ def pending_lines(path: Path, text=None, history=None) -> list:
 
 
 def project_pending(path, text, project, today, lines, history):
-    """Plan history events and a bounded view together for the existing write journal."""
     previous = pending_overflow(history)
     overflow = {hashlib.sha256(line.encode('utf-8')).hexdigest(): line for line in lines[:-PENDING_CAP]}
     revision = hashlib.sha256(history.encode('utf-8')).hexdigest()
@@ -359,7 +352,6 @@ def append_project_history(path: Path, project: str, date: str, session_link: st
     for record in records or []:
         marker = '<!-- agentmem:history:' + hashlib.sha256(record['key'].encode('utf-8')).hexdigest() + ' -->'
         if marker not in text and not any(marker in entry for entry in additions):
-            # Overflow moves already-persisted lines; new capture text is redacted before projection.
             body = record['text'] if record.get('verbatim') is True else redact(record['text'], email_allowlist=email_allowlist)
             additions.append(marker + '\n' + body)
     if additions:
@@ -371,7 +363,6 @@ def _status_journal(path):
 
 
 def recover_status_update(path):
-    """Caller holds the project lock. Finish the recorded page without another model call."""
     journal = _status_journal(path)
     if not journal.exists():
         return
@@ -406,7 +397,6 @@ def _commit_project_update(path, before, after, records, project, today, email_a
 
 
 def cap_project_pending(path: Path, project: str, today: str):
-    """Caller holds the project lock. Move already-persisted text without reprocessing it."""
     recover_status_update(path)
     before = path.read_text(encoding='utf-8')
     history_path = project_history_path(path)
@@ -418,9 +408,6 @@ def cap_project_pending(path: Path, project: str, today: str):
 def update_project_note(path: Path, project: str, today: str, *, state=None, pending_add=None, pending_clear=None,
                         session_link=None, session_line=None, state_order_value=None, email_allowlist=None,
                         status_result=None, update_key=None, touch=True, evidence_order_values=None) -> None:
-    """Caller holds the project lock. Re-reads the note, edits only managed blocks, writes atomically.
-
-    touch=False leaves the `updated` stamp alone, for writes that did not change the note's content."""
     from . import status
     recover_status_update(path)
     before = path.read_text(encoding='utf-8') if path.exists() else ''
