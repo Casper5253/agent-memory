@@ -270,7 +270,7 @@ class FallbackMajorityTest(unittest.TestCase):
     def test_single_word_fallback_unchanged(self):
         hits = fallback_search(self.cfg, "storage", 10)
         paths = [h["path"] for h in hits]
-        self.assertTrue(len(paths) >= 2, "single-word fallback returns all matching notes")
+        self.assertGreaterEqual(len(paths), 2, "single-word fallback returns all matching notes")
 
     def test_fallback_two_words_both_required(self):
         (self.cfg.vault / "3-Resources" / "only-first.md").write_text(
@@ -282,7 +282,7 @@ class FallbackMajorityTest(unittest.TestCase):
 
     def test_fallback_has_reason_field(self):
         hits = fallback_search(self.cfg, "storage migration backup", 10, reason="test reason")
-        self.assertTrue(all("fallback" in h for h in hits))
+        self.assertEqual({h.get("fallback") for h in hits}, {"test reason"})
 
 
 class SupersetGuaranteeTest(unittest.TestCase):
@@ -481,8 +481,9 @@ class QMDPerTermFailureFallbackTest(unittest.TestCase):
 
         with mock.patch("agentmem.search._qmd_search", side_effect=fake_qmd_search):
             hits = search(self.cfg, "alpha beta gamma", n=8)
-        self.assertTrue(len(hits) > 0)
-        self.assertTrue(all("fallback" in h for h in hits))
+        self.assertGreater(len(hits), 0)
+        self.assertIn("qmd not installed", hits[0].get("fallback", ""))
+        self.assertEqual([h.get("fallback") is not None for h in hits], [True] * len(hits))
 
 
 if __name__ == "__main__":

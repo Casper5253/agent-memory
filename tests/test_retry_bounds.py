@@ -84,7 +84,7 @@ class RetryBoundsTests(unittest.TestCase):
         hit.parent.mkdir(parents=True)
         hit.write_text("{}\n", encoding="utf-8")
         row = {"agent": "claude", "session_id": sid, "source": "C:/gone/none.jsonl"}
-        self.assertTrue(transcript_located(self.cfg, row))
+        self.assertEqual(transcript_located(self.cfg, row), True)
 
     def test_locator_finds_codex_archived_transcript(self):
         sid = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
@@ -92,12 +92,12 @@ class RetryBoundsTests(unittest.TestCase):
         archive.mkdir(parents=True)
         (archive / f"rollout-2026-11-01T00-00-00-{sid}.jsonl.zst").write_bytes(b"\x28\xb5\x2f\xfd")
         row = {"agent": "codex", "session_id": sid, "source": "C:/gone/rollout-x.jsonl"}
-        self.assertTrue(transcript_located(self.cfg, row))
+        self.assertEqual(transcript_located(self.cfg, row), True)
 
     def test_locator_false_when_absent_everywhere(self):
         row = {"agent": "claude", "session_id": "99999999-0000-0000-0000-000000000000",
                "source": "C:/gone/none.jsonl"}
-        self.assertFalse(transcript_located(self.cfg, row))
+        self.assertEqual(transcript_located(self.cfg, row), False)
 
     def test_opencode_session_exists_checks_the_store(self):
         import sqlite3

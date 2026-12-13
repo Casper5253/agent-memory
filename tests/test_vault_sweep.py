@@ -357,7 +357,7 @@ class SweepTests(unittest.TestCase):
     def test_e_unsorted_sessions_detected(self):
         plan = self._plan()
         sessions = [s["session"] for s in plan["unsorted_sessions"]]
-        self.assertTrue(any("session-unsorted" in s for s in sessions))
+        self.assertGreaterEqual(sum("session-unsorted" in s for s in sessions), 1)
 
     def test_f_misfiled_session_proposed_for_correct_project(self):
         plan = self._plan()
@@ -405,7 +405,7 @@ class SweepTests(unittest.TestCase):
     def test_f_auto_apply_false_on_every_item(self):
         plan = self._plan()
         for item in plan["re_attribution"]["items"]:
-            self.assertFalse(item["auto_apply"])
+            self.assertEqual(item["auto_apply"], False)
 
     def test_f_calibration_sample_deterministic(self):
         plan1 = _load_sweep().build_plan(self.vault)
@@ -534,7 +534,7 @@ class SweepTests(unittest.TestCase):
                 {"name": "Parent", "roots": [str(parent)], "status": "active"},
                 {"name": "Parent Wt", "roots": [str(work / "parent-wt")], "status": "active"}]}), encoding="utf-8")
             frags = {f["folder"]: f for f in _load_sweep().build_plan(vault)["fragments"]}
-            self.assertFalse(frags["Parent Wt"]["auto_apply"])
+            self.assertEqual(frags["Parent Wt"]["auto_apply"], False)
         finally:
             tmp.cleanup()
 
@@ -562,7 +562,7 @@ class SweepTests(unittest.TestCase):
                 {"name": "Parent", "roots": [str(parent)], "status": "active"},
                 {"name": "Parent Fake", "roots": [str(frag)], "status": "active"}]}), encoding="utf-8")
             frags = {f["folder"]: f for f in _load_sweep().build_plan(vault)["fragments"]}
-            self.assertFalse(frags["Parent Fake"]["auto_apply"])
+            self.assertEqual(frags["Parent Fake"]["auto_apply"], False)
         finally:
             tmp.cleanup()
 
@@ -588,7 +588,7 @@ class SweepTests(unittest.TestCase):
                 {"name": "Parent", "roots": [str(parent)], "status": "active"},
                 {"name": "Parent Broken", "roots": [str(frag)], "status": "active"}]}), encoding="utf-8")
             frags = {f["folder"]: f for f in _load_sweep().build_plan(vault)["fragments"]}
-            self.assertFalse(frags["Parent Broken"]["auto_apply"])
+            self.assertEqual(frags["Parent Broken"]["auto_apply"], False)
         finally:
             tmp.cleanup()
 
@@ -772,7 +772,7 @@ class SweepApplyOnlyAutoTests(unittest.TestCase):
 
     def test_b_only_auto_does_not_apply_guess_fragments(self):
         look = self.vault / "1-Projects" / "look-alike-demo"
-        self.assertTrue(look.exists(), "look-alike-demo (guess) should not be moved by --only-auto")
+        self.assertEqual(look.exists(), True, "look-alike-demo (guess) should not be moved by --only-auto")
 
     def test_c_session_note_bytes_unchanged(self):
         session_after = _session_bytes(self.vault)
@@ -802,7 +802,7 @@ class SweepApplyOnlyAutoTests(unittest.TestCase):
 
     def test_g_pause_removed_when_not_preexisting(self):
         pause = self.vault / "_meta" / "PAUSE"
-        self.assertFalse(pause.exists(), "PAUSE should be removed after apply if it didn't exist before")
+        self.assertEqual(pause.exists(), False, "PAUSE should be removed after apply if it didn't exist before")
 
     def test_h_log_written(self):
         logs = list((self.vault / "_meta" / "logs").glob("sweep-*.jsonl"))

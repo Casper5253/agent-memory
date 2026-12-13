@@ -18,18 +18,18 @@ class GroundingRuleTests(unittest.TestCase):
 
     def test_paraphrased_claim_with_matching_quote_is_accepted(self):
         digest = "The team moved the session cache to Redis after the outage."
-        self.assertTrue(self.grounded("Moved sessions to Redis after the outage.",
-                                      "The team moved the session cache to Redis after the outage.", digest))
+        self.assertEqual(self.grounded("Moved sessions to Redis after the outage.",
+                                      "The team moved the session cache to Redis after the outage.", digest), True)
 
     def test_claim_naming_path_absent_from_digest_is_rejected(self):
         claim = "The parser guard lives at C:\\Users\\caspe\\.agents\\memory\\runtime\\tmp."
-        self.assertFalse(self.grounded(claim, "Added a parser guard."))
+        self.assertEqual(self.grounded(claim, "Added a parser guard."), False)
 
     def test_quote_not_in_digest_is_rejected(self):
-        self.assertFalse(self.grounded("Added a parser guard.", "Added a parser guard and a cache."))
+        self.assertEqual(self.grounded("Added a parser guard.", "Added a parser guard and a cache."), False)
 
     def test_unrelated_quote_without_shared_content_words_is_rejected(self):
-        self.assertFalse(self.grounded("Chose Postgres for storage.", "Lunch was a sandwich."))
+        self.assertEqual(self.grounded("Chose Postgres for storage.", "Lunch was a sandwich."), False)
 
     def test_status_item_paraphrasing_its_claim_is_accepted(self):
         evidence = ("Moved sessions to Redis after the outage. "
@@ -64,15 +64,15 @@ class GroundingRuleTests(unittest.TestCase):
 
 class SpecificsAndStemTests(unittest.TestCase):
     def test_ss_words_stem_consistently_so_passing_matches_pass(self):
-        self.assertTrue(grounding.grounded("12 passing tests", "all 12 tests pass", "all 12 tests pass"))
+        self.assertEqual(grounding.grounded("12 passing tests", "all 12 tests pass", "all 12 tests pass"), True)
 
     def test_path_at_sentence_end_matches_digest_without_the_period(self):
         digest = r"Runs in C:\Users\caspe\demo-app now."
-        self.assertTrue(grounding.grounded(r"Runs in C:\Users\caspe\demo-app.", r"Runs in C:\Users\caspe\demo-app", digest))
+        self.assertEqual(grounding.grounded(r"Runs in C:\Users\caspe\demo-app.", r"Runs in C:\Users\caspe\demo-app", digest), True)
 
     def test_absent_path_at_sentence_end_is_still_rejected(self):
         digest = r"Runs in C:\Users\caspe\demo-app now."
-        self.assertFalse(grounding.grounded(r"Runs in C:\Users\caspe\other-app.", r"Runs in C:\Users\caspe\demo-app", digest))
+        self.assertEqual(grounding.grounded(r"Runs in C:\Users\caspe\other-app.", r"Runs in C:\Users\caspe\demo-app", digest), False)
 
 
 class SentenceSupportTests(unittest.TestCase):

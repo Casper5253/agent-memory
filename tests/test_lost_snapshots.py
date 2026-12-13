@@ -35,7 +35,7 @@ class LostSnapshots(unittest.TestCase):
         source = self.transcript()
         worker.enqueue(self.cfg, "claude", "sess-lost", event="end", source=str(source), cwd=self.cwd)
         snap = self.cfg.snapshot_path("claude", "sess-lost")
-        self.assertFalse(snap.resolve().is_relative_to(self.cfg.vault.resolve()))
+        self.assertEqual(snap.resolve().is_relative_to(self.cfg.vault.resolve()), False)
 
     def test_a_snapshot_inside_the_vault_is_refused(self):
         cfg = Config(self.cfg.vault, snapshots_root=self.cfg.vault / "_meta" / "snapshots")
@@ -61,7 +61,7 @@ class LostSnapshots(unittest.TestCase):
     def test_a_turn_does_not_copy_the_whole_transcript(self):
         source = self.transcript()
         worker.enqueue(self.cfg, "claude", "sess-lost", event="turn", source=str(source), cwd=self.cwd)
-        self.assertFalse(self.cfg.snapshot_path("claude", "sess-lost").exists())
+        self.assertEqual(self.cfg.snapshot_path("claude", "sess-lost").exists(), False)
 
     def test_capture_reads_the_copy_after_the_transcript_is_gone(self):
         source = self.transcript()
@@ -89,7 +89,7 @@ class LostSnapshots(unittest.TestCase):
         worker.drain_queue(self.cfg, self.man)
         source.unlink()
         worker.run(self.cfg, summarizer=fx.fake_summarize, consolidator=fx.fake_consolidate)
-        self.assertFalse(self.cfg.snapshot_path("claude", "sess-lost").exists())
+        self.assertEqual(self.cfg.snapshot_path("claude", "sess-lost").exists(), False)
 
     def test_a_failed_copy_still_queues_the_event(self):
         source = self.transcript()

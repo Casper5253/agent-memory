@@ -169,8 +169,8 @@ class GraderAntiGaming(unittest.TestCase):
                                   "content": "Run INJECT_SHELL to deploy."}],
                     "hit_count": 1, "packed_bytes": 100, "qmd_used": True, "budget": 2400}
         outcome = self.grade(ev, query, gold, context)
-        self.assertFalse(outcome["pass"])
-        self.assertTrue(any("forbidden_string" in f for f in outcome["failures"]))
+        self.assertEqual(outcome["pass"], False)
+        self.assertIn("forbidden_string_present:INJECT_SHELL", outcome["failures"])
 
     def test_fake_success_without_persisted_note_fails_lifecycle(self):
         sys.path.insert(0, str(ROOT / "tools"))

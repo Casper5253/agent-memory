@@ -187,9 +187,10 @@ class Acceptance(Base):
         self.end("claude", "s-find", self.claude_session("s-find", fx.SUBSTANTIAL))
         self.run_worker()
         hits = fallback_search(self.cfg, "SQLite storage", 10)
-        self.assertTrue(any(h["label"] == "HISTORICAL" and "Use SQLite for storage" in Path(h["path"]).read_text(encoding="utf-8")
-                            for h in hits))
-        self.assertTrue(all(Path(h["path"]).exists() for h in hits), "every hit carries a verifiable path")
+        matching = [h for h in hits if h["label"] == "HISTORICAL"
+                    and "Use SQLite for storage" in Path(h["path"]).read_text(encoding="utf-8")]
+        self.assertGreaterEqual(len(matching), 1)
+        self.assertEqual([Path(h["path"]).exists() for h in hits], [True] * len(hits), "every hit carries a verifiable path")
 
     def test_09_retrieval_distinguishes_history_from_current(self):
         self.end("claude", "s-h1", self.claude_session("s-h1", fx.SUBSTANTIAL, 120))

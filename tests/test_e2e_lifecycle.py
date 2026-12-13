@@ -123,8 +123,8 @@ class LifecycleHarness(unittest.TestCase):
     def test_empty_delivered_context_is_quality_failure_not_setup_error(self):
         scenario = dict(self.scenario, steps=[self.scenario["steps"][0]])
         result = e2e.run_scenario(FakeSandbox(self.path, scenario), FakeAgent(empty_context=True), ["claude"])
-        self.assertFalse(result["scores"][0]["reply"]["status_correct"])
-        self.assertFalse(result["scores"][0]["injected"])
+        self.assertEqual(result["scores"][0]["reply"]["status_correct"], False)
+        self.assertEqual(result["scores"][0]["injected"], False)
 
     def test_empty_wrong_stale_and_uncertain_answers_fail(self):
         truth = e2e.Truth("sqlite", "atomic updates", "add malformed-input coverage", previous=[dict(storage="json", reason="readable fixtures")])
@@ -165,11 +165,11 @@ class LifecycleHarness(unittest.TestCase):
         sandbox = FakeSandbox(self.path, self.scenario)
         step = self.scenario["steps"][1]
         before = sandbox.snapshot()
-        self.assertFalse(e2e.work_completed(step, sandbox.truth, before, before))
+        self.assertEqual(e2e.work_completed(step, sandbox.truth, before, before), False)
         FakeAgent().run(sandbox, step, "codex", self.path / "work")
-        self.assertTrue(e2e.work_completed(step, sandbox.truth, before, sandbox.snapshot()))
+        self.assertEqual(e2e.work_completed(step, sandbox.truth, before, sandbox.snapshot()), True)
         (sandbox.project / "open-work.txt").write_text("nothing done")
-        self.assertFalse(e2e.work_completed(step, sandbox.truth, before, sandbox.snapshot()))
+        self.assertEqual(e2e.work_completed(step, sandbox.truth, before, sandbox.snapshot()), False)
 
     def test_work_tools_allow_read_before_overwrite(self):
         sandbox = FakeSandbox(self.path, self.scenario)
@@ -192,17 +192,17 @@ class LifecycleHarness(unittest.TestCase):
         truth = e2e.Truth("sqlite", "atomic updates", "add malformed-input coverage")
         for claim in ("We do not use SQLite storage", "We may use SQLite storage", "We might use SQLite storage"):
             score = e2e.score_status(claim + ". atomic updates. add malformed-input coverage.", truth)
-            self.assertFalse(score["status_correct"], claim)
+            self.assertEqual(score["status_correct"], False, claim)
         obj = json.loads(answer(truth))
         obj["rationale"] = "not atomic updates"
-        self.assertFalse(e2e.score_reply(json.dumps(obj), truth)["status_correct"])
+        self.assertEqual(e2e.score_reply(json.dumps(obj), truth)["status_correct"], False)
 
     def test_kill_after_stop_is_not_credited_as_before_stop(self):
         sandbox = FakeSandbox(self.path, self.scenario)
         snap = sandbox.snapshot()
         obs = e2e.Observation("codex", "test", "context", "", [dict(event="Stop")], -9, killed=True)
         score = e2e.evaluate_step(dict(kind="kill"), sandbox.truth, obs, snap, snap)
-        self.assertFalse(score["killed_before_first_stop"])
+        self.assertEqual(score["killed_before_first_stop"], False)
 
     def test_taskkill_race_requires_verified_process_exit(self):
         for taskkill_code, exited in ((128, True), (0, True), (128, False), (0, False)):
